@@ -19,7 +19,6 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final preferences = context.watch<PreferencesController>();
 
     Future<void> onTogglePrivacy(bool value) async {
@@ -177,7 +176,7 @@ class SettingsScreen extends StatelessWidget {
       icon: AppIcons.info,
       tiles: [
         ListTile(
-          leading: GorillaSymbol(size: 28, color: theme.colorScheme.primary),
+          leading: const BrandSymbol(size: 32, padding: 3),
           title: const Text('BigDev.Z Finance'),
           subtitle: const Text(appVersionLabel),
         ),
