@@ -13,6 +13,14 @@ import 'package:provider/provider.dart';
 
 import '../support/fake_backend.dart';
 
+/// Data (yyyy-MM-dd) no mês corrente: as abas A receber/A pagar abrem no filtro
+/// "Mês atual", então fixtures com data fixa somem quando o mês vira.
+String _diaDoMesAtual(int dia) {
+  final hoje = DateTime.now();
+  final mes = hoje.month.toString().padLeft(2, '0');
+  return '${hoje.year}-$mes-${dia.toString().padLeft(2, '0')}';
+}
+
 void main() {
   group('PreferencesController - Testes Unitários e de Persistência', () {
     late MemorySessionStorage storage;
@@ -511,13 +519,13 @@ void main() {
               'remaining': '2000.00',
               'paid_installments': 0,
               'overdue_installments': 0,
-              'next_due_date': '2026-11-01',
+              'next_due_date': _diaDoMesAtual(1),
               'installments': [
                 {
                   'id': 501,
                   'agreement_id': 101,
                   'number': 1,
-                  'due_date': '2026-11-01',
+                  'due_date': _diaDoMesAtual(1),
                   'amount': '3000.00',
                   'received': '1000.00',
                   'remaining': '2000.00',
@@ -535,7 +543,7 @@ void main() {
               'kind': 'outros',
               'description': 'Licença de Software',
               'amount': '1500.00',
-              'due_date': '2026-11-05',
+              'due_date': _diaDoMesAtual(5),
               'status': 'open',
               'overdue': false,
               'paid': '0.00',
