@@ -62,10 +62,10 @@ void main() {
       }
 
       Future<void> selectSpace(String kind) async {
-        final spaceText = find.descendant(
-          of: find.byType(SegmentedButton<int>),
-          matching: find.text(kind),
-        );
+        final selector = find.byKey(const ValueKey('space_selector'));
+        await tester.tap(selector);
+        await settle();
+        final spaceText = find.byKey(ValueKey('space_option_$kind'));
         expect(
           spaceText,
           findsOneWidget,
@@ -75,7 +75,7 @@ void main() {
         await settle();
 
         // Confirma que o espaco ativo e exatamente o solicitado
-        final context = tester.element(find.byType(SegmentedButton<int>));
+        final context = tester.element(selector);
         final session = Provider.of<SessionController>(context, listen: false);
         expect(
           session.activeSpace?.kind,
@@ -129,7 +129,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1.1 Resumo PF
-      await selectTab('Resumo');
+      await selectTab('Início');
       await selectSpace('PF');
       expect(find.text('Pessoal (PF)'), findsOneWidget);
       await capture('dark_01_resumo_pf');
@@ -198,7 +198,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 2.1 Resumo PF
-      await selectTab('Resumo');
+      await selectTab('Início');
       await selectSpace('PF');
       expect(find.text('Pessoal (PF)'), findsOneWidget);
       await capture('light_01_resumo_pf');

@@ -82,4 +82,7 @@ class AppTokens {
   // Alvos de toque acessíveis
   static const double minTouchTarget = 48.0;
   static const double buttonHeight = 52.0;
+
+  /// Folga no fim das listas do celular, para o botão "Lançar" não cobrir.
+  static const double launchClearance = 96.0;
 }

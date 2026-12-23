@@ -9,6 +9,8 @@ class AlertItem {
     required this.type,
     required this.title,
     required this.description,
+    this.name,
+    this.agreementId,
     this.dueDate,
     this.amount,
     this.amountCents,
@@ -25,6 +27,8 @@ class AlertItem {
     type: json['type'] as String,
     title: json['title'] as String,
     description: json['description'] as String,
+    name: json['name'] as String?,
+    agreementId: json['agreement_id'] as int?,
     dueDate: json['due_date'] as String?,
     amount: json['amount'] != null
         ? Money.parse(json['amount'] as String)
@@ -42,6 +46,12 @@ class AlertItem {
   final String type;
   final String title;
   final String description;
+
+  /// Nome da conta, sem o texto do aviso.
+  final String? name;
+
+  /// Cadastro da parcela, nos avisos de contas a receber.
+  final int? agreementId;
   final String? dueDate;
   final Money? amount;
   final int? amountCents;
@@ -62,6 +72,8 @@ class AlertItem {
     type: type,
     title: title,
     description: description,
+    name: name,
+    agreementId: agreementId,
     dueDate: dueDate,
     amount: amount,
     amountCents: amountCents,

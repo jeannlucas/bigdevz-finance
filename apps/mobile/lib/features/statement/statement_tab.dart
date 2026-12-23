@@ -10,6 +10,7 @@ import '../../ui/financial/financial_search_bar.dart';
 import '../accounts/account.dart';
 import '../accounts/accounts_repository.dart';
 import '../auth/auth_models.dart';
+import '../auth/session_controller.dart';
 import '../categories/category_badge.dart';
 import '../categories/category_filter_chip.dart';
 import '../payables/direct_expense_modal.dart';
@@ -45,6 +46,17 @@ class _StatementTabState extends State<StatementTab> {
     _periodSelection =
         widget.initialPeriod ?? FinancialPeriodSelection.currentMonth();
     _load();
+  }
+
+  int? _dataVersion;
+
+  /// Recarrega quando algo é lançado fora desta tela, como no botão "Lançar".
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final version = Provider.of<SessionController?>(context)?.dataVersion;
+    if (_dataVersion != null && version != _dataVersion) _load();
+    _dataVersion = version;
   }
 
   @override
@@ -125,14 +137,11 @@ class _StatementTabState extends State<StatementTab> {
       int? preselectedAccountId,
     })
     open,
-  ) async {
-    await open(
-      context,
-      space: widget.space,
-      preselectedAccountId: _selectedAccountId,
-    );
-    if (mounted) _load();
-  }
+  ) => open(
+    context,
+    space: widget.space,
+    preselectedAccountId: _selectedAccountId,
+  );
 
   Widget _buildHeader(ThemeData theme) {
     final wide = MediaQuery.sizeOf(context).width >= 640;

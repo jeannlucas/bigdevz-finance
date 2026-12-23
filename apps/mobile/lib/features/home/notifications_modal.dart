@@ -1,39 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/dates.dart';
+import '../../core/money.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_tokens.dart';
+import '../agreements/agreement_modal.dart';
 import '../alerts/alerts_repository.dart';
 import '../auth/session_controller.dart';
+import '../payables/payable_modal.dart';
+import '../settings/preferences_controller.dart';
 import '../summary/summary.dart';
 
-/// Abre o painel executivo de notificações e vencimentos.
+/// Abre o painel de notificações: ao lado no computador, tela cheia no celular.
 Future<void> showNotificationsModal(
   BuildContext context, {
   SpaceSummary? summary,
   required void Function(int tab, {String? filter}) onNavigate,
 }) {
-  return showDialog<void>(
+  final themes = InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  );
+  return showGeneralDialog<void>(
     context: context,
-    builder: (dialogContext) =>
-        _NotificationsDialog(initialSummary: summary, onNavigate: onNavigate),
+    barrierDismissible: true,
+    barrierLabel: 'Fechar notificações',
+    barrierColor: Colors.black54,
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    pageBuilder: (_, _, _) => themes.wrap(
+      _NotificationsPanel(
+        initialSummary: summary,
+        onNavigate: onNavigate,
+        // As janelas de pagar e receber abrem sobre a tela, não sobre o painel.
+        hostContext: context,
+      ),
+    ),
+    transitionBuilder: (_, animation, _, child) => SlideTransition(
+      position: Tween(
+        begin: const Offset(1, 0),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
   );
 }
 
-class _NotificationsDialog extends StatefulWidget {
-  const _NotificationsDialog({
+class _NotificationsPanel extends StatefulWidget {
+  const _NotificationsPanel({
     required this.initialSummary,
     required this.onNavigate,
+    required this.hostContext,
   });
 
+  final BuildContext hostContext;
   final SpaceSummary? initialSummary;
   final void Function(int tab, {String? filter}) onNavigate;
 
   @override
-  State<_NotificationsDialog> createState() => _NotificationsDialogState();
+  State<_NotificationsPanel> createState() => _NotificationsPanelState();
 }
 
-class _NotificationsDialogState extends State<_NotificationsDialog> {
+class _NotificationsPanelState extends State<_NotificationsPanel> {
   late SpaceSummary? _summary = widget.initialSummary;
   List<AlertItem> _alerts = [];
   bool _loading = false;
@@ -156,59 +186,127 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
     final theme = Theme.of(context);
     final summary = _summary;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.r16),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTokens.p24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Cabeçalho do Modal
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppTokens.p8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppTokens.r8),
-                    ),
-                    child: AppIcon(
-                      AppIcons.notification,
-                      color: theme.colorScheme.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppTokens.p12),
-                  Expanded(
-                    child: Text(
-                      'Notificações e Vencimentos',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+    return Align(
+      alignment: Alignment.centerRight,
+      child: SizedBox(
+        width: MediaQuery.sizeOf(context).width >= 640 ? 420 : double.infinity,
+        height: double.infinity,
+        child: Material(
+          color: theme.colorScheme.surface,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Notificações e Vencimentos',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: 'Fechar',
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Fechar',
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppTokens.p16),
-              const Divider(height: 1),
-              const SizedBox(height: AppTokens.p16),
-
-              // Conteúdo Dinâmico
-              Flexible(child: _buildBody(context, theme, summary)),
-            ],
+                ),
+                const Divider(height: 1),
+                Expanded(child: _buildBody(context, theme, summary)),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Fecha o painel e abre a conta do aviso, pronta para resolver.
+  void _resolve(AlertItem alert) {
+    final host = widget.hostContext;
+    final space = Provider.of<SessionController?>(
+      context,
+      listen: false,
+    )?.activeSpace;
+    final agreementId = alert.agreementId;
+    Navigator.of(context).pop();
+    if (space == null || !host.mounted) return;
+
+    if (!alert.isReceivable) {
+      showPayableModal(
+        host,
+        space: space,
+        payableId: alert.targetId,
+        initialPaying: !alert.isAwaitingAmount,
+      );
+    } else if (agreementId != null) {
+      showAgreementModal(
+        host,
+        space: space,
+        agreementId: agreementId,
+        initialInstallmentId: alert.targetId,
+      );
+    } else {
+      widget.onNavigate(2, filter: 'overdue');
+    }
+  }
+
+  Widget _buildAlerts(ThemeData theme) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Diferença em dias de calendário, sem efeito de horário de verão.
+    int daysTo(AlertItem alert) {
+      final due = alert.dueDate == null ? today : parseApiDate(alert.dueDate!);
+      return DateTime.utc(
+        due.year,
+        due.month,
+        due.day,
+      ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    }
+
+    final groups = [
+      ('Atrasadas', _alerts.where((alert) => daysTo(alert) < 0)),
+      ('Hoje', _alerts.where((alert) => daysTo(alert) == 0)),
+      ('Próximas', _alerts.where((alert) => daysTo(alert) > 0)),
+    ];
+    final obscure =
+        Provider.of<PreferencesController?>(context)?.obscureValues ?? false;
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppTokens.p24),
+      children: [
+        for (final (title, alerts) in groups)
+          if (alerts.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                '$title (${alerts.length})',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: title == 'Atrasadas'
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            for (final alert in alerts)
+              _AlertRow(
+                key: ValueKey(alert.key),
+                alert: alert,
+                days: daysTo(alert),
+                obscure: obscure,
+                onResolve: () => _resolve(alert),
+                onRead: alert.isRead ? null : () => _markAsRead(alert),
+                onDismiss: () => _dismiss(alert),
+              ),
+          ],
+      ],
     );
   }
 
@@ -244,44 +342,7 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
 
     // Se temos alertas granulares na nova API de alertas
     if (_alerts.isNotEmpty) {
-      return ListView.separated(
-        shrinkWrap: true,
-        itemCount: _alerts.length,
-        separatorBuilder: (_, _) => const SizedBox(height: AppTokens.p12),
-        itemBuilder: (context, index) {
-          final alert = _alerts[index];
-          final isPayable =
-              alert.type == 'payable_overdue' ||
-              alert.type == 'awaiting_amount';
-
-          return _NotificationCard(
-            icon: alert.isCritical ? AppIcons.alert : AppIcons.clock,
-            iconColor: alert.isCritical
-                ? AppTokens.expense
-                : Colors.amber.shade700,
-            title: alert.title,
-            description: alert.description,
-            actionLabel: isPayable ? 'Ver contas a pagar' : 'Ver a receber',
-            isCritical: alert.isCritical,
-            isRead: alert.isRead,
-            onAction: () {
-              Navigator.of(context).pop();
-              if (isPayable) {
-                widget.onNavigate(
-                  3,
-                  filter: alert.type == 'awaiting_amount'
-                      ? 'awaiting_amount'
-                      : 'overdue',
-                );
-              } else {
-                widget.onNavigate(2, filter: 'overdue');
-              }
-            },
-            onRead: !alert.isRead ? () => _markAsRead(alert) : null,
-            onDismiss: () => _dismiss(alert),
-          );
-        },
-      );
+      return _buildAlerts(theme);
     }
 
     if (summary == null) {
@@ -304,7 +365,7 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
     }
 
     return ListView(
-      shrinkWrap: true,
+      padding: const EdgeInsets.all(AppTokens.p16),
       children: [
         if (hasPayablesOverdue) ...[
           _NotificationCard(
@@ -415,6 +476,166 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
   }
 }
 
+extension on AlertItem {
+  bool get isReceivable => type.startsWith('installment');
+  bool get isAwaitingAmount => type == 'awaiting_amount';
+}
+
+/// Um aviso: o que é, para quando, quanto e o botão que resolve.
+class _AlertRow extends StatelessWidget {
+  const _AlertRow({
+    super.key,
+    required this.alert,
+    required this.days,
+    required this.obscure,
+    required this.onResolve,
+    required this.onRead,
+    required this.onDismiss,
+  });
+
+  final AlertItem alert;
+  final int days;
+  final bool obscure;
+  final VoidCallback onResolve;
+  final VoidCallback? onRead;
+  final VoidCallback onDismiss;
+
+  String get _when => switch (days) {
+    -1 => 'Venceu ontem',
+    < 0 => 'Venceu há ${-days} dias',
+    0 => 'Vence hoje',
+    1 => 'Vence amanhã',
+    _ => 'Vence em $days dias',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = days < 0
+        ? scheme.error
+        : days == 0
+        ? AppTokens.warning
+        : scheme.primary;
+    final Money? amount = alert.amount;
+    final detail = alert.isAwaitingAmount
+        ? '$_when, falta informar o valor'
+        : alert.isReceivable
+        ? 'A receber. $_when'
+        : _when;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: AppIcon(
+                alert.isReceivable ? AppIcons.moneyIn : AppIcons.moneyOut,
+                size: 16,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: AppTokens.p12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            alert.name ?? alert.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: alert.isRead
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
+                              color: alert.isRead
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (amount != null && !alert.isAwaitingAmount) ...[
+                          const SizedBox(width: AppTokens.p8),
+                          Text(
+                            obscure ? r'R$ ••••••••' : amount.brl,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: days < 0 ? scheme.error : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.p4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton(
+                            onPressed: onResolve,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                            ),
+                            child: Text(
+                              alert.isAwaitingAmount
+                                  ? 'Informar valor'
+                                  : alert.isReceivable
+                                  ? 'Receber'
+                                  : 'Pagar',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (onRead != null)
+                        IconButton(
+                          tooltip: 'Marcar como lido',
+                          icon: const Icon(Icons.done_rounded, size: 18),
+                          onPressed: onRead,
+                        )
+                      else
+                        Text('Lido', style: theme.textTheme.labelSmall),
+                      IconButton(
+                        tooltip: 'Dispensar aviso',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: onDismiss,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Resumo por grupo, usado quando a lista de avisos não está disponível.
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.icon,
@@ -424,9 +645,6 @@ class _NotificationCard extends StatelessWidget {
     required this.actionLabel,
     required this.isCritical,
     required this.onAction,
-    this.isRead = false,
-    this.onRead,
-    this.onDismiss,
   });
 
   final List<List<dynamic>> icon;
@@ -436,148 +654,31 @@ class _NotificationCard extends StatelessWidget {
   final String actionLabel;
   final bool isCritical;
   final VoidCallback onAction;
-  final bool isRead;
-  final VoidCallback? onRead;
-  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.p14),
-      decoration: BoxDecoration(
-        color: isCritical && !isRead
-            ? iconColor.withValues(alpha: 0.08)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(AppTokens.r12),
-        border: Border.all(
-          color: isCritical && !isRead
-              ? iconColor.withValues(alpha: 0.4)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: AppIcon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: AppTokens.p12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: isRead
-                              ? FontWeight.w500
-                              : FontWeight.w700,
-                          color: isRead
-                              ? theme.colorScheme.onSurfaceVariant
-                              : (isDark ? Colors.white : Colors.black87),
-                        ),
-                      ),
-                    ),
-                    if (isRead)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(AppTokens.r8),
-                        ),
-                        child: Text(
-                          'Lido',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    if (onDismiss != null) ...[
-                      const SizedBox(width: 4),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        tooltip: 'Dispensar aviso',
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: onDismiss,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: AppTokens.p4),
-                Text(
-                  description,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppTokens.p8),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppTokens.p8,
-                  runSpacing: AppTokens.p4,
-                  children: [
-                    InkWell(
-                      onTap: onAction,
-                      borderRadius: BorderRadius.circular(AppTokens.r8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppTokens.p4,
-                          horizontal: AppTokens.p4,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              actionLabel,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.arrow_forward_ios,
-                              size: 10,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (!isRead && onRead != null)
-                      TextButton(
-                        onPressed: onRead,
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        child: const Text(
-                          'Marcar como lido',
-                          style: TextStyle(fontSize: 11),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: isCritical ? iconColor.withValues(alpha: 0.08) : null,
+      child: ListTile(
+        leading: AppIcon(icon, color: iconColor, size: 20),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(description),
+            const SizedBox(height: AppTokens.p4),
+            Text(
+              actionLabel,
+              style: TextStyle(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+        onTap: onAction,
       ),
     );
   }

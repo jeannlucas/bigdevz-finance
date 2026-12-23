@@ -146,11 +146,11 @@ void main() {
 
           expect(find.text('Notificações e Vencimentos'), findsOneWidget);
           expect(find.text('INTERNET FIBRA'), findsOneWidget);
-          expect(find.text('Marcar como lido'), findsOneWidget);
+          expect(find.byTooltip('Marcar como lido'), findsOneWidget);
           expect(find.byTooltip('Dispensar aviso'), findsOneWidget);
 
           // Marca como lido
-          await tester.tap(find.text('Marcar como lido'));
+          await tester.tap(find.byTooltip('Marcar como lido'));
           await tester.pumpAndSettle();
 
           // Confirma que a chamada para /read foi enviada

@@ -686,7 +686,8 @@ class _PayablesTabState extends State<PayablesTab> {
                   // Barra flutuante de pagamento em lote
                   if (_selectedPayableIds.isNotEmpty)
                     Positioned(
-                      bottom: 16,
+                      // No celular, fica acima do botão "Lançar".
+                      bottom: isDesktop ? 16 : 80,
                       left: 16,
                       right: 16,
                       child: Center(

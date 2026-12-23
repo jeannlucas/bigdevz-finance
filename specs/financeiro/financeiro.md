@@ -379,11 +379,11 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 
 - **AC-UI-014 [Filtros e Estados de Consulta das Operações Web]:** Extrato, A Pagar e A Receber agrupam os filtros de período e de seleção em uma área visível no desktop, inclusive com resultados vazios. O Extrato oferece intervalos dos últimos 7 e 30 dias, incluindo hoje. A agenda oferece próximos 7 e 30 dias e mantém intervalo personalizado. O seletor de categorias apresenta a hierarquia e permite pesquisar pelo nome e pelo caminho. Os estados vazios orientam a próxima ação. O mobile mantém controles compactos e só aplica mudanças do painel ao confirmar. As tabelas mantêm valores, datas e categorias legíveis, com situação identificada em coluna própria.
 - **AC-UI-015 [Entrada Monetária no Cronograma]:** Os campos de valor das parcelas descartam caracteres não numéricos, exibem centavos no formato brasileiro e mantêm o total exato durante a edição no desktop e no mobile.
-- **AC-UI-016 [Configurações Responsivas e Identificação da Release]:** Configurações limita a largura e agrupa preferências e atalhos em duas colunas no desktop e uma no mobile. Ferramentas financeiras e governança preservam as permissões e o espaço ativo. A versão exibida e `version.json` devem corresponder à tag e ao número do build publicados pelo pipeline web.
+- **AC-UI-016 [Configurações Responsivas e Identificação da Release]:** Configurações limita a largura e agrupa preferências, categorias e governança em duas colunas no desktop e uma no mobile, preservando as permissões e o espaço ativo. Previsão de saldo e Conferir com o banco ficam no menu (AC-UI-025). A versão exibida e `version.json` devem corresponder à tag e ao número do build publicados pelo pipeline web.
 - **AC-UI-017 [Login Responsivo e Crédito Institucional]:** O login apresenta painel de marca e formulário lado a lado no desktop, uma coluna no mobile e o crédito com link para a BigDev.Z no rodapé Web. Autopreenchimento, validações, envio e mensagens de erro são preservados.
 - **AC-UI-018 [Recorrência sem Valor Fixo]:** Cartões e recorrências lista recorrências variáveis sem valor, identificadas como "Valor variável".
 - **AC-UI-019 [Auditoria sem Estado Anterior]:** A auditoria exibe registros sem estado anterior, inclusive despesas pagas diretas.
-- **AC-UI-020 [Navegação Completa em Janelas Médias]:** A partir de 840px, as cinco abas principais ficam visíveis e acionáveis, sem rolagem.
+- **AC-UI-020 [Navegação Completa em Janelas Médias]:** A partir de 840px, os destinos do menu lateral ficam visíveis e acionáveis, sem rolagem em alturas usuais (a partir de 800px).
 - **AC-UI-021 [Voltar entre Abas]:** O Voltar do navegador ou do sistema retorna à aba visitada anteriormente, com seus filtros, antes de sair do aplicativo.
 - **AC-UI-022 [Situação por Parcela em A Receber]:** O filtro de situação vale para cada parcela. Contratos em andamento aparecem em Recebidas com as parcelas já recebidas; quitadas não aparecem em Em aberto.
 - **AC-FIN-038 [Horizonte dos Avisos de Valor a Informar]:** As notificações de valor a informar incluem vencimentos passados e até hoje + 30 dias. As demais ocorrências continuam no filtro Valor a informar.
@@ -391,6 +391,12 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 - **AC-FIN-040 [Reenvio sem Duplicar]:** Em despesa paga e receita recebida, repetir o mesmo conteúdo após falha sem resposta reutiliza a chave idempotente; conteúdo alterado usa outra.
 - **AC-UI-023 [Lançamento Rápido]:** Despesa paga, receita recebida, conta a pagar e conta a receber salvam com Enter, que antes leva ao campo obrigatório vazio. A última conta usada vem sugerida em pagamentos e recebimentos, por usuário e espaço; sem histórico, com mais de uma conta, a escolha é explícita.
 - **AC-UI-024 [Aviso antes de Descartar]:** Fechar esses formulários com dados digitados (Esc, clique fora, Voltar ou Fechar) pede confirmação; vazios fecham direto.
+- **AC-FIN-041 [Avisos do Dia e Cadastros Cancelados]:** Contas a pagar e parcelas a receber que vencem hoje geram aviso próprio; dispensá-lo não esconde o aviso de atraso do dia seguinte. Parcelas de cadastros cancelados não geram avisos nem entram no total a receber e na contagem de vencidas do resumo.
+- **AC-UI-025 [Menu Lateral]:** No desktop, um menu lateral reúne todos os destinos, sempre com ícone e nome; abaixo de 1100px o nome fica sob o ícone. Cartões, Previsão de saldo, Conferir com o banco e Configurações abrem ao lado do menu. Previsão e conferência aparecem só para administrador e financeiro.
+- **AC-UI-026 [Seletor de Espaço]:** O seletor mostra ícone, nome e etiqueta PF ou PJ em uma linha, na largura do conteúdo, e indica o espaço ativo na lista.
+- **AC-UI-027 [Botão Lançar]:** De qualquer destino principal, Lançar oferece Já paguei, Já recebi, Vou pagar, Vou receber e Transferir, com o efeito no saldo. Fica oculto para quem não movimenta dinheiro. O Extrato aberto se atualiza após o lançamento.
+- **AC-UI-028 [Menu do Usuário]:** No desktop, o nome abre editar perfil, tema, ocultar valores e sair. No mobile, o avatar abre editar perfil, os destinos fora da barra inferior e sair.
+- **AC-UI-029 [Painel de Notificações]:** Painel lateral no desktop e tela cheia no mobile, com avisos em Atrasadas, Hoje e Próximas, prazo relativo, valor (respeitando a privacidade) e ação direta para pagar, receber ou informar o valor.
 - **AC-AUTH-001 [Recuperação de senha]:** O login permite solicitar um link por e-mail sem revelar o cadastro. O link abre a redefinição no Web, expira em 60 minutos e só pode ser usado uma vez. A nova senha deve ter pelo menos 8 caracteres e conter pelo menos uma letra. A troca revoga as sessões existentes.
 - **AC-AUTH-002 [E-mail de recuperação]:** O e-mail identifica o BigDev.Z Finance, mostra a validade do link e oferece a ação de redefinição em HTML e em texto simples.
 
@@ -465,5 +471,11 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 | **AC-FIN-040** | `direct_expense_modal.dart` | `lancamento_rapido_test.dart` |
 | **AC-UI-023** | `direct_expense_modal.dart`, `last_used_account.dart`, `payable_form_screen.dart`, `agreement_form_screen.dart` | `lancamento_rapido_test.dart` |
 | **AC-UI-024** | `draft_guard.dart` | `lancamento_rapido_test.dart` |
+| **AC-FIN-041** | `AlertController.php`, `SpaceController.php` | `AlertsTest.php` |
+| **AC-UI-025** | `side_menu.dart`, `home_shell.dart` | `menu_test.dart`, `home_shell_test.dart` |
+| **AC-UI-026** | `space_selector.dart` | `menu_test.dart`, `preferences_test.dart` |
+| **AC-UI-027** | `launch_menu.dart`, `statement_tab.dart` | `menu_test.dart` |
+| **AC-UI-028** | `side_menu.dart`, `account_sheet.dart` | `menu_test.dart`, `home_shell_test.dart` |
+| **AC-UI-029** | `notifications_modal.dart`, `alerts_repository.dart` | `menu_test.dart`, `notifications_modal_and_alerts_test.dart` |
 | **AC-AUTH-001** | `PasswordRecoveryController.php`, `login_screen.dart`, `password_recovery_dialog.dart` | `PasswordRecoveryTest.php`, `login_screen_test.dart` |
 | **AC-AUTH-002** | `AppServiceProvider.php`, `resources/views/mail/password-recovery*.blade.php` | `PasswordRecoveryTest.php` |

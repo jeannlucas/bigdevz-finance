@@ -25,7 +25,9 @@ class SpaceController extends Controller
     {
         $space = $this->space($request, $space);
         $accounts = $space->accounts()->withSum('movements', 'amount_cents')->get();
-        $installments = $space->installments()->get();
+        $installments = $space->installments()->with('agreement')->get();
+        // Cadastro cancelado não é pendência; o que já foi recebido nele continua contado.
+        $activeInstallments = $installments->reject(fn ($item) => $item->agreement->isCancelled());
         $today = GenerateObligations::today();
         $until = Carbon::parse($today)->addDays(30)->toDateString();
         $upcomingReceivables = $space->installments()
@@ -43,9 +45,9 @@ class SpaceController extends Controller
             'archived_accounts_count' => $accounts->filter(fn ($account) => $account->isArchived())->count(),
             'agreements_count' => $space->agreements()->count(),
             'received_total' => Money::sum($installments->pluck('received_cents')),
-            'receivable_remaining' => Money::sum($installments->map(fn ($item) => $item->remainingCents())),
+            'receivable_remaining' => Money::sum($activeInstallments->map(fn ($item) => $item->remainingCents())),
             'receivable_due_next_30_days_total' => Money::sum($upcomingReceivables->map(fn ($item) => $item->remainingCents())),
-            'overdue_installments' => $installments->filter(fn ($item) => $item->isOverdue())->count(),
+            'overdue_installments' => $activeInstallments->filter(fn ($item) => $item->isOverdue())->count(),
             // A pagar: previsto, separado do saldo (obrigação não reduz saldo).
             'payables' => $this->payables($space, $today, $until),
             'categories_summary' => [

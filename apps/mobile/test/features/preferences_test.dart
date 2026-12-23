@@ -376,10 +376,9 @@ void main() {
         expect(find.text(r'R$ ••••••••'), findsWidgets);
 
         // Alterna para PJ (P7: preservação da privacidade na troca de espaço)
-        final pjSegment = find.descendant(
-          of: find.byType(SegmentedButton<int>),
-          matching: find.text('PJ'),
-        );
+        await tester.tap(find.byKey(const ValueKey('space_selector')));
+        await tester.pumpAndSettle();
+        final pjSegment = find.byKey(const ValueKey('space_option_PJ'));
         await tester.tap(pjSegment);
         await tester.pumpAndSettle();
 
@@ -390,7 +389,7 @@ void main() {
         // Retorna ao Dashboard (P8)
         final resumoTab = find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('Dashboard'),
+          matching: find.text('Início'),
         );
         await tester.tap(resumoTab);
         await tester.pumpAndSettle();

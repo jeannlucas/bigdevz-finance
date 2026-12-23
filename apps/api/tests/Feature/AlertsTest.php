@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Agreement;
 use App\Models\Payable;
 use App\Models\Space;
 use App\Models\User;
@@ -161,5 +162,55 @@ class AlertsTest extends TestCase
 
         $this->assertSame($expected->pluck('id')->values()->all(), array_column($alerts, 'target_id'));
         $this->getJson("/api/spaces/{$this->pf->id}/alerts/badge")->assertOk()->assertJsonPath('data.unread_active_count', $expected->count());
+    }
+
+    public function test_items_due_today_are_listed_with_their_own_dismissal(): void
+    {
+        $today = now(config('finance.timezone'))->startOfDay();
+        $payable = Payable::create([
+            'space_id' => $this->pf->id, 'kind' => Payable::SINGLE, 'description' => 'Conta de Luz',
+            'amount_cents' => 18990, 'paid_cents' => 0, 'due_date' => $today->toDateString(),
+        ]);
+        $agreement = $this->agreementDue($today->toDateString());
+
+        $alerts = collect($this->getJson("/api/spaces/{$this->pf->id}/alerts")->assertOk()->json('data'))->keyBy('type');
+        $this->assertCount(2, $alerts);
+        $this->assertSame('CONTA DE LUZ', $alerts['payable_due_today']['name']);
+        $this->assertSame('189.90', $alerts['payable_due_today']['amount']);
+        $this->assertFalse($alerts['payable_due_today']['is_critical']);
+        $this->assertSame($agreement, $alerts['installment_due_today']['agreement_id']);
+
+        // Dispensar o aviso de hoje não esconde o atraso de amanhã.
+        $this->postJson("/api/spaces/{$this->pf->id}/alerts/{$alerts['payable_due_today']['key']}/dismiss")->assertOk();
+        $this->getJson("/api/spaces/{$this->pf->id}/alerts/badge")->assertJsonPath('data.unread_active_count', 1);
+        $this->travelTo($today->copy()->addDay()->addHours(12));
+        $overdue = collect($this->getJson("/api/spaces/{$this->pf->id}/alerts")->json('data'));
+        $this->assertTrue($overdue->contains('key', "payable:{$payable->id}"));
+    }
+
+    public function test_cancelled_agreements_do_not_generate_alerts(): void
+    {
+        $id = $this->agreementDue(now(config('finance.timezone'))->subDays(3)->toDateString());
+        $this->getJson("/api/spaces/{$this->pf->id}/alerts/badge")->assertJsonPath('data.unread_active_count', 1);
+
+        Agreement::whereKey($id)->update(['cancelled_at' => now()]);
+
+        $this->getJson("/api/spaces/{$this->pf->id}/alerts/badge")->assertJsonPath('data.unread_active_count', 0);
+        $this->getJson("/api/spaces/{$this->pf->id}/summary")->assertOk()
+            ->assertJsonPath('data.overdue_installments', 0)
+            ->assertJsonPath('data.receivable_remaining', '0.00');
+    }
+
+    private function agreementDue(string $date): int
+    {
+        $agreement = $this->pf->agreements()->create([
+            'description' => 'Venda', 'total_cents' => 10000,
+            'installment_count' => 1, 'first_due_date' => $date,
+        ]);
+        $agreement->installments()->create([
+            'space_id' => $this->pf->id, 'number' => 1, 'amount_cents' => 10000, 'received_cents' => 0, 'due_date' => $date,
+        ]);
+
+        return $agreement->id;
     }
 }

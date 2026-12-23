@@ -82,9 +82,11 @@ class _SummaryTabState extends State<SummaryTab> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
               child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? AppTokens.p24 : AppTokens.p16,
-                  vertical: AppTokens.p16,
+                padding: EdgeInsets.fromLTRB(
+                  isDesktop ? AppTokens.p24 : AppTokens.p16,
+                  AppTokens.p16,
+                  isDesktop ? AppTokens.p24 : AppTokens.p16,
+                  isDesktop ? AppTokens.p16 : AppTokens.launchClearance,
                 ),
                 children: [
                   // Cabeçalho acolhedor com saudação, contexto de espaço e chip semântico

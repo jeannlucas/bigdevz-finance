@@ -73,10 +73,19 @@ git status && git log -n 3 --oneline
 
 ## Continuidade: lançamento rápido (2026-12-23)
 
-- **Estado:** concluído no worktree `.worktrees/fix-telas-web`, branch `feature/lancamento-rapido`, a partir da `dev` (`3b56893`). Commit, push e PR exigem autorização própria.
+- **Estado:** concluído no worktree `.worktrees/fix-telas-web`, branch `feature/lancamento-rapido`, a partir da `dev` (`3b56893`), com commit local (`59e2758`). Push adiado por decisão de Jeann.
 - **Escopo:** AC-FIN-039, AC-FIN-040, AC-UI-023 e AC-UI-024.
 - **Migration:** `agreements.is_direct_income` (booleano, padrão falso, reversível). API e web devem ser publicadas juntas.
 - **Marca:** logo nova trazida da `dev` local (`40627bb` → `cf3a09c`), com teal claro em fundos escuros e marca-d'água mais discreta.
-- **Validação:** 416 testes Flutter, 252 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e uso no web local com dados fictícios. `make check` completo pendente antes do push.
+- **Validação:** 416 testes Flutter, 252 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e uso no web local com dados fictícios. `make check` completo aprovado.
 - **Central:** sem impacto administrativo; mudança interna de lançamento.
 - **Pendências:** transferência e nova conta bancária ainda fecham sem aviso; o cadastro de conta a receber não envia chave idempotente; grupos 2 (celular) e 3 (clareza) da avaliação de uso.
+
+## Continuidade: menu novo, etapa 1 do redesenho (2026-12-23)
+
+- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/menu-lateral`, a partir de `59e2758`. Sem commit; commit, push e PR exigem autorização própria.
+- **Escopo:** AC-FIN-041 e AC-UI-025 a AC-UI-029; AC-UI-016 e AC-UI-020 atualizados.
+- **Decisões:** nomes simples (Início, Previsão de saldo, Conferir com o banco); menu estreito mantém o nome sob o ícone; Categorias segue em Configurações.
+- **Correção encontrada no caminho:** cadastros cancelados entravam em avisos, "A receber" e contagem de vencidas.
+- **Central:** sem impacto administrativo; mudança interna de navegação e avisos.
+- **Próximas etapas:** 2, Dashboard (atalhos repetidos com o botão Lançar, "Precisa da sua atenção"); 3, Extrato, A pagar, A receber e Contas (transferência conta como entrada e saída nos totais do Extrato).
