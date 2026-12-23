@@ -9,6 +9,7 @@ import '../../core/text_formatters.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/date_field.dart';
+import '../../ui/draft_guard.dart';
 import '../../ui/installment_summary_card.dart';
 import '../../ui/widgets.dart';
 import '../auth/auth_models.dart';
@@ -53,6 +54,7 @@ Future<void> showAgreementFormModal(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      enableDrag: false,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -384,8 +386,27 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
     }
   }
 
+  /// Enter: vai ao próximo campo obrigatório vazio, revisa ou salva.
+  void _onEnter() {
+    final needsAmount = !(_kind == _AgreementKind.recurring && _isVariable);
+    if (_description.text.trim().isEmpty) {
+      _descriptionFocus.requestFocus();
+    } else if (needsAmount && _total.text.trim().isEmpty) {
+      _totalFocus.requestFocus();
+    } else if (_kind == _AgreementKind.recurring && !_recurrenceCurrent) {
+      _previewRecurrence();
+    } else {
+      _save();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftGuard(
+    isDirty: () => _description.text.isNotEmpty || _total.text.isNotEmpty,
+    child: _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final fieldErrors = _error?.fieldErrors ?? const {};
     final isDesktop = MediaQuery.sizeOf(context).width >= 640;
     final isInstallment = _kind == _AgreementKind.installment;
@@ -396,6 +417,7 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
       key: _totalKey,
       focusNode: _totalFocus,
       controller: _total,
+      onFieldSubmitted: (_) => _onEnter(),
       decoration: InputDecoration(
         labelText: switch (_kind) {
           _AgreementKind.single => 'Valor *',
@@ -469,6 +491,7 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
       key: _countKey,
       focusNode: _countFocus,
       controller: _count,
+      onFieldSubmitted: (_) => _onEnter(),
       decoration: InputDecoration(
         labelText: isDesktop ? 'Parcelas *' : 'Quantidade de parcelas *',
         hintText: '2',
@@ -537,6 +560,7 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
         key: _descriptionKey,
         focusNode: _descriptionFocus,
         controller: _description,
+        onFieldSubmitted: (_) => _onEnter(),
         inputFormatters: const [UpperCaseTextFormatter()],
         decoration: InputDecoration(
           labelText: 'Descrição *',
@@ -719,7 +743,7 @@ class _AgreementFormScreenState extends State<AgreementFormScreen> {
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
                     tooltip: 'Fechar',
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ],
               ),

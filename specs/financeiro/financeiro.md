@@ -387,6 +387,10 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 - **AC-UI-021 [Voltar entre Abas]:** O Voltar do navegador ou do sistema retorna à aba visitada anteriormente, com seus filtros, antes de sair do aplicativo.
 - **AC-UI-022 [Situação por Parcela em A Receber]:** O filtro de situação vale para cada parcela. Contratos em andamento aparecem em Recebidas com as parcelas já recebidas; quitadas não aparecem em Em aberto.
 - **AC-FIN-038 [Horizonte dos Avisos de Valor a Informar]:** As notificações de valor a informar incluem vencimentos passados e até hoje + 30 dias. As demais ocorrências continuam no filtro Valor a informar.
+- **AC-FIN-039 [Receita Recebida em Confirmação Única]:** `POST /spaces/{space}/agreements/direct-income` cadastra e recebe a receita na mesma transação, com `Idempotency-Key`. Recusa data futura ou anterior à abertura da conta, conta arquivada ou de outro espaço e categoria de despesa. O estorno sem correção cancela o cadastro, sem deixar pendência.
+- **AC-FIN-040 [Reenvio sem Duplicar]:** Em despesa paga e receita recebida, repetir o mesmo conteúdo após falha sem resposta reutiliza a chave idempotente; conteúdo alterado usa outra.
+- **AC-UI-023 [Lançamento Rápido]:** Despesa paga, receita recebida, conta a pagar e conta a receber salvam com Enter, que antes leva ao campo obrigatório vazio. A última conta usada vem sugerida em pagamentos e recebimentos, por usuário e espaço; sem histórico, com mais de uma conta, a escolha é explícita.
+- **AC-UI-024 [Aviso antes de Descartar]:** Fechar esses formulários com dados digitados (Esc, clique fora, Voltar ou Fechar) pede confirmação; vazios fecham direto.
 - **AC-AUTH-001 [Recuperação de senha]:** O login permite solicitar um link por e-mail sem revelar o cadastro. O link abre a redefinição no Web, expira em 60 minutos e só pode ser usado uma vez. A nova senha deve ter pelo menos 8 caracteres e conter pelo menos uma letra. A troca revoga as sessões existentes.
 - **AC-AUTH-002 [E-mail de recuperação]:** O e-mail identifica o BigDev.Z Finance, mostra a validade do link e oferece a ação de redefinição em HTML e em texto simples.
 
@@ -457,5 +461,9 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 | **AC-UI-021** | `home_shell.dart` | `telas_web_regressao_test.dart` |
 | **AC-UI-022** | `agreements_tab.dart`, `agreement_item_adapter.dart`, `AgreementController.php` | `telas_web_regressao_test.dart`, `DatabaseSeederTest.php` |
 | **AC-FIN-038** | `AlertController.php` | `AlertsTest.php` |
+| **AC-FIN-039** | `RegisterDirectIncome.php`, `ReverseReceipt.php`, `AgreementController.php` | `DirectIncomeTest.php`, `lancamento_rapido_test.dart` |
+| **AC-FIN-040** | `direct_expense_modal.dart` | `lancamento_rapido_test.dart` |
+| **AC-UI-023** | `direct_expense_modal.dart`, `last_used_account.dart`, `payable_form_screen.dart`, `agreement_form_screen.dart` | `lancamento_rapido_test.dart` |
+| **AC-UI-024** | `draft_guard.dart` | `lancamento_rapido_test.dart` |
 | **AC-AUTH-001** | `PasswordRecoveryController.php`, `login_screen.dart`, `password_recovery_dialog.dart` | `PasswordRecoveryTest.php`, `login_screen_test.dart` |
 | **AC-AUTH-002** | `AppServiceProvider.php`, `resources/views/mail/password-recovery*.blade.php` | `PasswordRecoveryTest.php` |

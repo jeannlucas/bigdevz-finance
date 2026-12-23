@@ -111,6 +111,27 @@ class AgreementsRepository {
     );
   }
 
+  /// Receita já recebida: cadastra e recebe numa única confirmação. Reenviar
+  /// a mesma [idempotencyKey] não duplica o lançamento.
+  Future<Agreement> registerDirectIncome(
+    int spaceId, {
+    required int accountId,
+    required Money amount,
+    required String receivedOn,
+    required String description,
+    int? categoryId,
+    required String idempotencyKey,
+  }) async => Agreement.fromJson(
+    (await _api.post('/spaces/$spaceId/agreements/direct-income', {
+          'account_id': accountId,
+          'amount': amount.toApi(),
+          'received_on': receivedOn,
+          'description': description,
+          'category_id': ?categoryId,
+        }, idempotencyKey: idempotencyKey))['data']
+        as Map<String, dynamic>,
+  );
+
   Future<Installment> installment(int spaceId, int installmentId) async =>
       Installment.fromJson(
         (await _api.get('/spaces/$spaceId/installments/$installmentId'))['data']

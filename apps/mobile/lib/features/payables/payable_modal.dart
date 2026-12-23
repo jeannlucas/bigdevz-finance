@@ -10,6 +10,7 @@ import '../../ui/confirm_changes_dialog.dart';
 import '../../ui/date_field.dart';
 import '../accounts/account.dart';
 import '../accounts/accounts_repository.dart';
+import '../accounts/last_used_account.dart';
 import '../agreements/receipt_attempts.dart';
 import '../auth/auth_models.dart';
 import '../auth/session_controller.dart';
@@ -130,6 +131,7 @@ class _PayableModalContentState extends State<_PayableModalContent> {
   bool _showCharges = false;
   late DateTime _selectedDate;
   int? _selectedAccountId;
+  int? _suggestedAccountId;
 
   @override
   void initState() {
@@ -175,12 +177,21 @@ class _PayableModalContentState extends State<_PayableModalContent> {
         ),
         context.read<AccountsRepository>().list(widget.space.id),
       ]);
+      final accounts = (results[1] as List<Account>)
+          .where((a) => !a.isArchived)
+          .toList();
+      if (!mounted) return;
+      final suggested = await LastUsedAccount.suggest(
+        context,
+        widget.space.id,
+        AccountUse.payment,
+        accounts,
+      );
       if (mounted) {
         setState(() {
           _payable = results[0] as Payable;
-          _accounts = (results[1] as List<Account>)
-              .where((a) => !a.isArchived)
-              .toList();
+          _accounts = accounts;
+          _suggestedAccountId = suggested;
           _loading = false;
         });
         if (widget.initialPaying &&
@@ -211,7 +222,7 @@ class _PayableModalContentState extends State<_PayableModalContent> {
       _discountController.clear();
       _showCharges = false;
       _selectedDate = DateUtils.dateOnly(DateTime.now());
-      _selectedAccountId = null;
+      _selectedAccountId = _suggestedAccountId;
       _submitError = null;
       _success = false;
     });
@@ -1171,9 +1182,16 @@ class _PayableModalContentState extends State<_PayableModalContent> {
           setState(() {
             _submitting = false;
             _success = true;
+            _suggestedAccountId = account.id;
             _successMessage =
                 'Pagamento de ${totalDebited.brl} registrado com sucesso!';
           });
+          LastUsedAccount.remember(
+            context,
+            widget.space.id,
+            AccountUse.payment,
+            account.id,
+          );
           widget.onUpdated?.call();
           if (widget.initialPaying) {
             await Future.delayed(const Duration(milliseconds: 700));

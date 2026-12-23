@@ -62,9 +62,21 @@ git status && git log -n 3 --oneline
 
 ## Continuidade: correções das telas web (2026-12-23)
 
-- **Estado:** correções concluídas no worktree `.worktrees/fix-telas-web`, branch `fix/telas-web`, a partir de `origin/dev` (`fcd2b9f`, v2.3.0). Sem commit; aguarda autorização.
+- **Estado:** integradas à `dev` pelo PR 35 (`3b56893`). Ainda não publicadas em produção (v2.3.0).
 - **Escopo:** AC-UI-018 a AC-UI-022, AC-FIN-038 e `make seed`.
 - **Validação:** 409 testes Flutter, 247 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e navegação no web local com dados fictícios.
 - **Meu Pluggy:** preservado na branch local `feature/meu-pluggy` (`5aa9471`), sem push.
 - **Pendências:** o card "Valores a informar" do Dashboard ainda conta todas as ocorrências futuras. O commit local de logos `40627bb` não está nesta branch.
-- **Próxima ação:** commit, push e PR para a `dev`, cada um com autorização própria.
+- **Próxima ação:** promoção `dev` → `main` e tag, quando Jeann Lucas pedir.
+
+---
+
+## Continuidade: lançamento rápido (2026-12-23)
+
+- **Estado:** concluído no worktree `.worktrees/fix-telas-web`, branch `feature/lancamento-rapido`, a partir da `dev` (`3b56893`). Commit, push e PR exigem autorização própria.
+- **Escopo:** AC-FIN-039, AC-FIN-040, AC-UI-023 e AC-UI-024.
+- **Migration:** `agreements.is_direct_income` (booleano, padrão falso, reversível). API e web devem ser publicadas juntas.
+- **Marca:** logo nova trazida da `dev` local (`40627bb` → `cf3a09c`), com teal claro em fundos escuros e marca-d'água mais discreta.
+- **Validação:** 416 testes Flutter, 252 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e uso no web local com dados fictícios. `make check` completo pendente antes do push.
+- **Central:** sem impacto administrativo; mudança interna de lançamento.
+- **Pendências:** transferência e nova conta bancária ainda fecham sem aviso; o cadastro de conta a receber não envia chave idempotente; grupos 2 (celular) e 3 (clareza) da avaliação de uso.

@@ -118,6 +118,86 @@ class _StatementTabState extends State<StatementTab> {
       _selectedAccountId != null ||
       _selectedCategoryId != null;
 
+  Future<void> _register(
+    Future<void> Function(
+      BuildContext, {
+      required Space space,
+      int? preselectedAccountId,
+    })
+    open,
+  ) async {
+    await open(
+      context,
+      space: widget.space,
+      preselectedAccountId: _selectedAccountId,
+    );
+    if (mounted) _load();
+  }
+
+  Widget _buildHeader(ThemeData theme) {
+    final wide = MediaQuery.sizeOf(context).width >= 640;
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Extrato',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (_loading) ...[
+          const SizedBox(width: 8),
+          const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ],
+      ],
+    );
+    final style = FilledButton.styleFrom(
+      minimumSize: Size(0, wide ? 38 : 44),
+      padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 8),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+    final expense = FilledButton.tonalIcon(
+      style: style,
+      onPressed: () => _register(showDirectExpenseModal),
+      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+      label: const Text('Registrar despesa'),
+    );
+    final income = FilledButton.tonalIcon(
+      style: style,
+      onPressed: () => _register(showDirectIncomeModal),
+      icon: const Icon(Icons.savings_outlined, size: 18),
+      label: const Text('Registrar receita'),
+    );
+    if (wide) {
+      return Row(
+        children: [
+          title,
+          const Spacer(),
+          expense,
+          const SizedBox(width: 8),
+          income,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title,
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: expense),
+            const SizedBox(width: 8),
+            Expanded(child: income),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preferences = context.watch<PreferencesController?>();
@@ -139,47 +219,7 @@ class _StatementTabState extends State<StatementTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Extrato',
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const Spacer(),
-                            Flexible(
-                              child: FilledButton.tonalIcon(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 38),
-                                ),
-                                onPressed: () async {
-                                  await showDirectExpenseModal(
-                                    context,
-                                    space: widget.space,
-                                    preselectedAccountId: _selectedAccountId,
-                                  );
-                                  if (mounted) _load();
-                                },
-                                icon: const Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Registrar despesa'),
-                              ),
-                            ),
-                            if (_loading) ...[
-                              const SizedBox(width: 8),
-                              const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                        _buildHeader(theme),
                         const SizedBox(height: AppTokens.p12),
                         _buildFilters(theme),
                         if (!_loading && _error == null) ...[

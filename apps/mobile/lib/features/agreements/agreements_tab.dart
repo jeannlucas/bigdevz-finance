@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../payables/direct_expense_modal.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/text_formatters.dart';
@@ -214,22 +215,42 @@ class _AgreementsTabState extends State<AgreementsTab> {
                             letterSpacing: -0.2,
                           ),
                 ),
-                FilledButton.tonalIcon(
-                  onPressed: () =>
-                      showAgreementFormModal(context, space: space),
-                  icon: const AppIcon(AppIcons.add, size: 18),
-                  label: const Text('Nova conta a receber'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (desktopFilters)
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            showDirectIncomeModal(context, space: space),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 38),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        icon: const Icon(Icons.savings_outlined, size: 16),
+                        label: const Text('Registrar receita recebida'),
+                      ),
+                    FilledButton.tonalIcon(
+                      onPressed: () =>
+                          showAgreementFormModal(context, space: space),
+                      icon: const AppIcon(AppIcons.add, size: 18),
+                      label: const Text('Nova conta a receber'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),

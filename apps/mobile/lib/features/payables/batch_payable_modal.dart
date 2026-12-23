@@ -9,6 +9,7 @@ import '../../ui/app_tokens.dart';
 import '../../ui/date_field.dart';
 import '../accounts/account.dart';
 import '../accounts/accounts_repository.dart';
+import '../accounts/last_used_account.dart';
 import '../agreements/receipt_attempts.dart';
 import '../auth/auth_models.dart';
 import '../auth/session_controller.dart';
@@ -119,11 +120,18 @@ class _BatchPayableModalContentState extends State<_BatchPayableModalContent> {
       final accounts = await context.read<AccountsRepository>().list(
         widget.space.id,
       );
+      final activeAccounts = accounts.where((a) => !a.isArchived).toList();
+      if (!mounted) return;
+      final suggested = await LastUsedAccount.suggest(
+        context,
+        widget.space.id,
+        AccountUse.payment,
+        activeAccounts,
+      );
       if (mounted) {
-        final activeAccounts = accounts.where((a) => !a.isArchived).toList();
         setState(() {
           _accounts = activeAccounts;
-          _selectedAccountId = null;
+          _selectedAccountId = suggested;
           _loading = false;
         });
       }
@@ -213,6 +221,12 @@ class _BatchPayableModalContentState extends State<_BatchPayableModalContent> {
         _submitting = false;
         _success = true;
       });
+      LastUsedAccount.remember(
+        context,
+        widget.space.id,
+        AccountUse.payment,
+        account.id,
+      );
       widget.onCompleted?.call();
       await Future.delayed(const Duration(milliseconds: 900));
       if (mounted) {

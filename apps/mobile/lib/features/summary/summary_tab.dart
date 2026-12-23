@@ -394,7 +394,7 @@ class _BalanceHeroCard extends StatelessWidget {
               ),
             ),
             // Marca-d'água oficial do gorila
-            const BrandWatermark(size: 160, opacity: 0.07, color: Colors.white),
+            const BrandWatermark(size: 160),
             Padding(
               padding: const EdgeInsets.all(AppTokens.p20),
               child: Column(
@@ -641,15 +641,37 @@ class _DashboardPriorities extends StatelessWidget {
               ],
             ),
             const SizedBox(height: gap),
-            SizedBox(
-              width: wide ? 320 : double.infinity,
-              child: FilledButton.tonalIcon(
-                key: const ValueKey('summary_direct_expense_button'),
-                onPressed: () => showDirectExpenseModal(context, space: space),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                label: const Text('Registrar despesa paga'),
-              ),
+            Wrap(
+              spacing: gap,
+              runSpacing: 8,
+              children: [
+                SizedBox(
+                  width: wide ? 320 : double.infinity,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('summary_direct_expense_button'),
+                    onPressed: () =>
+                        showDirectExpenseModal(context, space: space),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: const Text('Registrar despesa paga'),
+                  ),
+                ),
+                SizedBox(
+                  width: wide ? 320 : double.infinity,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('summary_direct_income_button'),
+                    onPressed: () =>
+                        showDirectIncomeModal(context, space: space),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
+                    icon: const Icon(Icons.savings_rounded, size: 18),
+                    label: const Text('Registrar receita recebida'),
+                  ),
+                ),
+              ],
             ),
           ],
         );
