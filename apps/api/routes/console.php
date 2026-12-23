@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Payables\GenerateObligations;
+use App\Jobs\SyncPluggyItemJob;
+use App\Models\PluggyItem;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -24,6 +26,35 @@ Artisan::command('payables:generate', function (GenerateObligations $generate) {
 // Saída (só contagens e horizonte) em storage/logs/payables-generate.log.
 Schedule::command('payables:generate')->hourly()->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/payables-generate.log'));
+
+Artisan::command('pluggy:sync-scheduled', function () {
+    if (! (bool) config('pluggy.enabled', false)) {
+        $this->info('pluggy:sync-scheduled: integração desabilitada.');
+
+        return;
+    }
+
+    $intervalHours = max(1, (int) config('pluggy.sync_interval_hours', 6));
+    $cutoff = now()->subHours($intervalHours);
+
+    $items = PluggyItem::query()
+        ->whereNull('revoked_at')
+        ->whereHas('connection', fn ($q) => $q->whereNull('revoked_at'))
+        ->where(function ($q) use ($cutoff): void {
+            $q->whereNull('last_sync_finished_at')
+                ->orWhere('last_sync_finished_at', '<=', $cutoff);
+        })
+        ->get();
+
+    foreach ($items as $item) {
+        SyncPluggyItemJob::dispatch($item->id, 'scheduled');
+    }
+
+    $this->info("pluggy:sync-scheduled: {$items->count()} item(ns) enfileirado(s).");
+})->purpose('Enfileira sincronizações agendadas do Meu Pluggy BYOC');
+
+Schedule::command('pluggy:sync-scheduled')->hourly()->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/pluggy-sync-scheduled.log'));
 
 Artisan::command('user:create {email} {--name=} {--password=}', function () {
     $email = mb_strtolower(trim($this->argument('email')));

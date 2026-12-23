@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/dates.dart';
 import '../../ui/app_brand.dart';
@@ -11,7 +12,8 @@ import '../categories/categories_screen.dart';
 import '../members/space_members_screen.dart';
 import '../period/accounting_period_dialog.dart';
 import '../planning/planning_screen.dart';
-import '../reconciliation/ofx_screen.dart';
+import '../integrations/presentation/financial_institutions_screen.dart';
+import '../integrations/presentation/integrations_screen.dart';
 import 'preferences_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -129,10 +131,36 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => open(PlanningScreen(space: space)),
             ),
             _SettingsLink(
+              icon: Icons.account_balance_rounded,
+              title: 'Instituições Financeiras',
+              subtitle: 'Agrupe suas contas bancárias e cartões por banco.',
+              onTap: () => open(
+                FinancialInstitutionsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
+            ),
+            _SettingsLink(
+              icon: Icons.hub_rounded,
+              title: 'Integrações',
+              subtitle: 'Conecte suas contas bancárias, cartões e serviços financeiros.',
+              onTap: () => open(
+                IntegrationsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
+            ),
+            _SettingsLink(
               icon: Icons.receipt_long_rounded,
               title: 'Conciliação Bancária OFX',
-              subtitle: 'Importe um extrato e confira as correspondências.',
-              onTap: () => open(OfxScreen(space: space)),
+              subtitle: 'Funcionalidade em processo de descontinuação.',
+              enabled: false,
+              badge: 'Descontinuando',
+              onTap: null,
             ),
           ],
         ),
@@ -274,21 +302,59 @@ class _SettingsLink extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.enabled = true,
+    this.badge,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final String? badge;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-    title: Text(title),
-    subtitle: Text(subtitle),
-    trailing: const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mutedColor = scheme.onSurface.withValues(alpha: 0.45);
+    return ListTile(
+      enabled: enabled,
+      leading: Icon(icon, color: enabled ? scheme.primary : mutedColor),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              style: enabled ? null : TextStyle(color: mutedColor),
+            ),
+          ),
+          if (badge != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                badge!,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      subtitle: Text(
+        subtitle,
+        style: enabled ? null : TextStyle(color: mutedColor),
+      ),
+      trailing: enabled ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: enabled ? onTap : null,
+    );
+  }
 }
 
 class _SectionHeader extends StatelessWidget {

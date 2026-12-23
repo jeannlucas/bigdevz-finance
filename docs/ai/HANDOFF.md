@@ -57,3 +57,12 @@ git status && git log -n 3 --oneline
 
 ## 5. Bloqueios ou Alertas de Atenção
 - Nenhum bloqueio. O ambiente de produção encontra-se íntegro e validado na versão `v2.2.0`.
+
+---
+
+## Continuidade — CP-01.1.1 (adendo de 2026-12-02)
+
+- **Estado:** revisão independente entregue. Aguardando revisão e aprovação humana. Branch `dev`, HEAD `40627bb0ea0167ea665309b423fa16c15cd539c9`, sem etapa de staging ou commit.
+- **Evidência:** [parecer independente](../../specs/meu-pluggy/reviews/CP-01.1.1-CODEX-REPORT.md), com comandos e resultados. CP011-FIND-001 confirmado como P2 preexistente. Recomendação técnica de Gate GREEN para a extração.
+- **Próximo checkpoint:** [CP-01.1.2](../../specs/meu-pluggy/reviews/CP-01.1.2-HANDOFF.md), após autorização específica do proprietário.
+- **Decisão vigente:** [Alternativa C aprovada](../../specs/meu-pluggy/decisions.md). POC, Gate Operacional OFX, Homologação Individual e Gate Contratual para Convidados bloqueados.

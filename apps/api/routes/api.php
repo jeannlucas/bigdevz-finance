@@ -9,11 +9,14 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CardController;
 use App\Http\Controllers\Api\CashFlowController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\FinancialInstitutionController;
 use App\Http\Controllers\Api\InstallmentController;
 use App\Http\Controllers\Api\OfxReconciliationController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\PayableController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PluggyConnectionController;
+use App\Http\Controllers\Api\PluggyInboxController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReceiptReversalController;
 use App\Http\Controllers\Api\RecurrenceController;
@@ -82,12 +85,31 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/me', [AuthController::class, 'updateProfile']);
 
     Route::get('/spaces', [SpaceController::class, 'index']);
+
+    // Meu Pluggy BYOC (conexão individual por usuário, desabilitado por padrão via feature flag)
+    Route::prefix('/pluggy')->group(function () {
+        Route::get('/status', [PluggyConnectionController::class, 'status']);
+        Route::post('/connection', [PluggyConnectionController::class, 'storeConnection'])->middleware('throttle:15,1');
+        Route::delete('/connection', [PluggyConnectionController::class, 'revokeConnection']);
+        Route::post('/items', [PluggyConnectionController::class, 'registerItem'])->middleware('throttle:15,1');
+        Route::post('/items/{item}/links', [PluggyConnectionController::class, 'linkAccounts']);
+        Route::post('/items/{item}/sync', [PluggyConnectionController::class, 'syncItem'])->middleware('throttle:10,1');
+    });
+
     Route::prefix('/spaces/{space}')->group(function () {
+        Route::get('/pluggy/inbox', [PluggyInboxController::class, 'index']);
+        Route::post('/pluggy/inbox/{transaction}/reconcile', [PluggyInboxController::class, 'reconcile']);
+        Route::post('/pluggy/inbox/{transaction}/ignore', [PluggyInboxController::class, 'ignore']);
         Route::get('/summary', [SpaceController::class, 'summary']);
         Route::get('/statement', [StatementController::class, 'index']);
         Route::get('/cash-flow', [CashFlowController::class, 'index']);
         Route::post('/ofx/parse', [OfxReconciliationController::class, 'parse'])->middleware('throttle:30,1');
         Route::post('/ofx/reconcile', [OfxReconciliationController::class, 'reconcile'])->middleware('throttle:30,1');
+        Route::get('/institutions', [FinancialInstitutionController::class, 'index']);
+        Route::post('/institutions', [FinancialInstitutionController::class, 'store']);
+        Route::patch('/institutions/{institution}', [FinancialInstitutionController::class, 'update']);
+        Route::post('/institutions/{institution}/attach', [FinancialInstitutionController::class, 'attach']);
+
         Route::get('/accounts', [AccountController::class, 'index']);
         Route::post('/accounts', [AccountController::class, 'store']);
         Route::get('/accounts/{account}', [AccountController::class, 'show']);
