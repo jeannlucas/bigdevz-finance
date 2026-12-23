@@ -44,7 +44,7 @@ class AgreementController extends Controller
             'overdue' => $query->whereNull('cancelled_at')->whereHas('installments', fn ($q) => $q->whereNotNull('amount_cents')->whereColumn('received_cents', '<', 'amount_cents')->where('due_date', '<', $today)),
             'today' => $query->whereNull('cancelled_at')->whereHas('installments', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('amount_cents')->orWhereColumn('received_cents', '<', 'amount_cents'))->where('due_date', '=', $today)),
             'next_30_days' => $query->whereNull('cancelled_at')->whereHas('installments', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('amount_cents')->orWhereColumn('received_cents', '<', 'amount_cents'))->whereBetween('due_date', [$tomorrow, $in30Days])),
-            'paid' => $query->whereNull('cancelled_at')->whereDoesntHave('installments', fn ($q) => $q->whereNull('amount_cents')->orWhereColumn('received_cents', '<', 'amount_cents')),
+            'paid' => $query->whereNull('cancelled_at')->whereHas('installments', fn ($q) => $q->whereNotNull('amount_cents')->whereColumn('received_cents', '>=', 'amount_cents')),
             'cancelled' => $query->whereNotNull('cancelled_at'),
             default => null, // 'all'
         };

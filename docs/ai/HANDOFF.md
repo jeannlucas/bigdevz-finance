@@ -57,3 +57,14 @@ git status && git log -n 3 --oneline
 
 ## 5. Bloqueios ou Alertas de Atenção
 - Nenhum bloqueio. O ambiente de produção encontra-se íntegro e validado na versão `v2.2.0`.
+
+---
+
+## Continuidade: correções das telas web (2026-12-23)
+
+- **Estado:** correções concluídas no worktree `.worktrees/fix-telas-web`, branch `fix/telas-web`, a partir de `origin/dev` (`fcd2b9f`, v2.3.0). Sem commit; aguarda autorização.
+- **Escopo:** AC-UI-018 a AC-UI-022, AC-FIN-038 e `make seed`.
+- **Validação:** 409 testes Flutter, 247 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e navegação no web local com dados fictícios.
+- **Meu Pluggy:** preservado na branch local `feature/meu-pluggy` (`5aa9471`), sem push.
+- **Pendências:** o card "Valores a informar" do Dashboard ainda conta todas as ocorrências futuras. O commit local de logos `40627bb` não está nesta branch.
+- **Próxima ação:** commit, push e PR para a `dev`, cada um com autorização própria.
