@@ -381,6 +381,12 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 - **AC-UI-015 [Entrada Monetária no Cronograma]:** Os campos de valor das parcelas descartam caracteres não numéricos, exibem centavos no formato brasileiro e mantêm o total exato durante a edição no desktop e no mobile.
 - **AC-UI-016 [Configurações Responsivas e Identificação da Release]:** Configurações limita a largura e agrupa preferências e atalhos em duas colunas no desktop e uma no mobile. Ferramentas financeiras e governança preservam as permissões e o espaço ativo. A versão exibida e `version.json` devem corresponder à tag e ao número do build publicados pelo pipeline web.
 - **AC-UI-017 [Login Responsivo e Crédito Institucional]:** O login apresenta painel de marca e formulário lado a lado no desktop, uma coluna no mobile e o crédito com link para a BigDev.Z no rodapé Web. Autopreenchimento, validações, envio e mensagens de erro são preservados.
+- **AC-UI-018 [Recorrência sem Valor Fixo]:** Cartões e recorrências lista recorrências variáveis sem valor, identificadas como "Valor variável".
+- **AC-UI-019 [Auditoria sem Estado Anterior]:** A auditoria exibe registros sem estado anterior, inclusive despesas pagas diretas.
+- **AC-UI-020 [Navegação Completa em Janelas Médias]:** A partir de 840px, as cinco abas principais ficam visíveis e acionáveis, sem rolagem.
+- **AC-UI-021 [Voltar entre Abas]:** O Voltar do navegador ou do sistema retorna à aba visitada anteriormente, com seus filtros, antes de sair do aplicativo.
+- **AC-UI-022 [Situação por Parcela em A Receber]:** O filtro de situação vale para cada parcela. Contratos em andamento aparecem em Recebidas com as parcelas já recebidas; quitadas não aparecem em Em aberto.
+- **AC-FIN-038 [Horizonte dos Avisos de Valor a Informar]:** As notificações de valor a informar incluem vencimentos passados e até hoje + 30 dias. As demais ocorrências continuam no filtro Valor a informar.
 - **AC-AUTH-001 [Recuperação de senha]:** O login permite solicitar um link por e-mail sem revelar o cadastro. O link abre a redefinição no Web, expira em 60 minutos e só pode ser usado uma vez. A nova senha deve ter pelo menos 8 caracteres e conter pelo menos uma letra. A troca revoga as sessões existentes.
 - **AC-AUTH-002 [E-mail de recuperação]:** O e-mail identifica o BigDev.Z Finance, mostra a validade do link e oferece a ação de redefinição em HTML e em texto simples.
 
@@ -445,5 +451,11 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 | **AC-UI-015** | `payable_form_screen.dart` | `editable_installment_schedule_test.dart` |
 | **AC-UI-016** | `settings_screen.dart`, `build-web.sh`, `deploy.yml` | `preferences_test.dart`, verificação de `version.json` no build |
 | **AC-UI-017** | `login_screen.dart` | `login_screen_test.dart`, homologação Web |
+| **AC-UI-018** | `payable.dart`, `cards_screen.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-019** | `audit_models.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-020** | `home_shell.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-021** | `home_shell.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-022** | `agreements_tab.dart`, `agreement_item_adapter.dart`, `AgreementController.php` | `telas_web_regressao_test.dart`, `DatabaseSeederTest.php` |
+| **AC-FIN-038** | `AlertController.php` | `AlertsTest.php` |
 | **AC-AUTH-001** | `PasswordRecoveryController.php`, `login_screen.dart`, `password_recovery_dialog.dart` | `PasswordRecoveryTest.php`, `login_screen_test.dart` |
 | **AC-AUTH-002** | `AppServiceProvider.php`, `resources/views/mail/password-recovery*.blade.php` | `PasswordRecoveryTest.php` |

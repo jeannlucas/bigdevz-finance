@@ -241,10 +241,16 @@ class CardsScreen extends StatelessWidget {
                       'Desde ${formatDateBr(recurrence.startDate)}'
                       '${recurrence.endDate == null ? '' : ' · até ${formatDateBr(recurrence.endDate!)}'}',
                     ),
-                    trailing: MoneyText(
-                      recurrence.amount,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    trailing: switch (recurrence.amount) {
+                      final amount? => MoneyText(
+                        amount,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      null => Text(
+                        'Valor variável',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    },
                   ),
                 ),
             ],
