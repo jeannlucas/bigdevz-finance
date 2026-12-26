@@ -104,7 +104,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Planejamento e Fluxo de Caixa'),
+        title: const Text('Previsão de saldo'),
         actions: [
           if (widget.space.canExport)
             IconButton(

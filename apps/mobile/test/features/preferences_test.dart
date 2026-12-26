@@ -371,26 +371,25 @@ void main() {
         await tester.pumpAndSettle();
 
         // Na aba Contas, o totalizador e o saldo da conta devem estar mascarados
-        expect(find.text(r'Saldo total: R$ ••••••••'), findsOneWidget);
+        expect(find.text('Saldo total'), findsWidgets);
         expect(find.text(r'R$ 1.250,50'), findsNothing);
         expect(find.text(r'R$ ••••••••'), findsWidgets);
 
         // Alterna para PJ (P7: preservação da privacidade na troca de espaço)
-        final pjSegment = find.descendant(
-          of: find.byType(SegmentedButton<int>),
-          matching: find.text('PJ'),
-        );
+        await tester.tap(find.byKey(const ValueKey('space_selector')));
+        await tester.pumpAndSettle();
+        final pjSegment = find.byKey(const ValueKey('space_option_PJ'));
         await tester.tap(pjSegment);
         await tester.pumpAndSettle();
 
         // Continua mascarado em PJ
-        expect(find.text(r'Saldo total: R$ ••••••••'), findsOneWidget);
+        expect(find.text('Saldo total'), findsWidgets);
         expect(find.text(r'R$ 5.000,00'), findsNothing);
 
         // Retorna ao Dashboard (P8)
         final resumoTab = find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('Dashboard'),
+          matching: find.text('Início'),
         );
         await tester.tap(resumoTab);
         await tester.pumpAndSettle();
@@ -572,8 +571,8 @@ void main() {
         expect(find.text('CONSULTORIA ESPECIALIZADA'), findsOneWidget);
         expect(find.text(r'R$ ••••••••'), findsWidgets);
         expect(find.text(r'R$ 2.000,00'), findsNothing);
-        expect(find.text('Recebido: ••••••'), findsOneWidget);
-        expect(find.text(r'Recebido: R$ 1.000,00'), findsNothing);
+        expect(find.text('Pago em parte'), findsOneWidget);
+        expect(find.textContaining(r'Pago R$ 1.000,00'), findsNothing);
 
         // Navega para aba A pagar
         final aPagarTab = find.descendant(
@@ -584,6 +583,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verifica que os valores estão mascarados no PayableCard
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+        await tester.pumpAndSettle();
         expect(find.text('LICENÇA DE SOFTWARE'), findsOneWidget);
         expect(find.text(r'R$ ••••••••'), findsWidgets);
         expect(find.text(r'R$ 1.500,00'), findsNothing);

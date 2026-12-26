@@ -11,9 +11,11 @@ import 'package:bigdevz_finance/features/auth/auth_repository.dart';
 import 'package:bigdevz_finance/features/auth/session_controller.dart';
 import 'package:bigdevz_finance/features/payables/payable_creations.dart';
 import 'package:bigdevz_finance/features/payables/payable_form_screen.dart';
+import 'package:bigdevz_finance/features/payables/payable_item_adapter.dart';
 import 'package:bigdevz_finance/features/payables/payable_screen.dart';
 import 'package:bigdevz_finance/features/payables/payables_repository.dart';
 import 'package:bigdevz_finance/features/payables/payables_tab.dart';
+import 'package:bigdevz_finance/ui/financial/financial_mobile_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -510,7 +512,10 @@ void main() {
 
         // Verifica exibição do contador e cartões individuais
         expect(find.text('2 contas a pagar'), findsOneWidget);
-        expect(find.byType(Card), findsNWidgets(2));
+        expect(
+          find.byType(FinancialMobileCard<PayableItemAdapter>),
+          findsNWidgets(2),
+        );
 
         // Cartão 1: Em aberto
         expect(find.text('SERVIÇO DE NUVEM AWS'), findsOneWidget);
@@ -521,10 +526,9 @@ void main() {
 
         // Cartão 2: Parcial
         expect(find.text('INTERNET FIBRA'), findsOneWidget);
-        expect(find.text('Pago líquido'), findsOneWidget);
-        expect(find.text(r'R$ 50,00'), findsOneWidget);
+        expect(find.text(r'Pago R$ 50,00 de R$ 200,00'), findsOneWidget);
         expect(find.text(r'R$ 150,00'), findsOneWidget); // Restante
-        expect(find.text('Restante a pagar'), findsNWidgets(2));
+        expect(find.text('Falta pagar'), findsOneWidget);
       },
     );
 

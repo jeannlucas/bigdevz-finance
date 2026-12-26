@@ -10,8 +10,6 @@ import '../auth/session_controller.dart';
 import '../categories/categories_screen.dart';
 import '../members/space_members_screen.dart';
 import '../period/accounting_period_dialog.dart';
-import '../planning/planning_screen.dart';
-import '../reconciliation/ofx_screen.dart';
 import 'preferences_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -117,25 +115,6 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
       if (hasTools) ...[
-        _SettingsSection(
-          title: 'Ferramentas financeiras',
-          subtitle: 'Planejamento e conferência de extratos.',
-          icon: AppIcons.wallet,
-          tiles: [
-            _SettingsLink(
-              icon: Icons.insights_rounded,
-              title: 'Fluxo de Caixa e Planejamento',
-              subtitle: 'Projete o saldo diário para 30, 60 ou 90 dias.',
-              onTap: () => open(PlanningScreen(space: space)),
-            ),
-            _SettingsLink(
-              icon: Icons.receipt_long_rounded,
-              title: 'Conciliação Bancária OFX',
-              subtitle: 'Importe um extrato e confira as correspondências.',
-              onTap: () => open(OfxScreen(space: space)),
-            ),
-          ],
-        ),
         _SettingsSection(
           title: 'Segurança e Governança',
           subtitle: 'Histórico e controles do espaço.',

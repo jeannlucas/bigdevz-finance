@@ -104,9 +104,9 @@ class _FakePayablesRepository extends Fake implements PayablesRepository {
   @override
   Future<List<Payable>> list(
     int spaceId, {
-    String? status,
-    String? from,
-    String? to,
+    String status = 'open',
+    DateTime? dueFrom,
+    DateTime? dueTo,
     int? categoryId,
   }) async => [
     const Payable(
@@ -127,9 +127,9 @@ class _FakeAgreementsRepository extends Fake implements AgreementsRepository {
   @override
   Future<AgreementsListResult> list(
     int spaceId, {
-    String? status,
-    String? from,
-    String? to,
+    String status = 'open',
+    DateTime? dueFrom,
+    DateTime? dueTo,
     int? categoryId,
   }) async => const AgreementsListResult(
     items: [
@@ -282,7 +282,7 @@ void main() {
     );
 
     testWidgets(
-      'Dashboard adota maxWidth 1280 e organiza Carteira e Fluxo de Caixa lado a lado em Widescreen (1280px)',
+      'Dashboard adota maxWidth 1280 e organiza A pagar e A receber lado a lado em Widescreen (1280px)',
       (tester) async {
         tester.view.physicalSize = const Size(1280, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -323,122 +323,18 @@ void main() {
         );
         expect(mainConstraint.constraints.maxWidth, equals(1280.0));
 
-        final payablesFinder = find.text('Fluxo de Caixa');
-        final accountsAccessFinder = find.byKey(
-          const ValueKey('summary_accounts_access_card'),
-        );
-        expect(payablesFinder, findsOneWidget);
-        expect(accountsAccessFinder, findsOneWidget);
-
-        final payablesPos = tester.getTopLeft(payablesFinder);
-        final accountsPos = tester.getTopLeft(accountsAccessFinder);
-
+        final payables = find.byKey(const ValueKey('summary-payables'));
+        final receivables = find.byKey(const ValueKey('summary-receivables'));
         expect(
-          payablesPos.dx,
-          greaterThan(accountsPos.dx),
-          reason: 'Fluxo e carteira devem ficar lado a lado no desktop',
-        );
-      },
-    );
-
-    testWidgets(
-      'PEND-010: Botão "Registrar despesa paga" tem maxWidth 320 em desktop e rótulo conciso',
-      (tester) async {
-        tester.view.physicalSize = const Size(1280, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              Provider<SummaryRepository>(
-                create: (_) => _FakeSummaryRepository(fakeSummary),
-              ),
-              Provider<AccountsRepository>(
-                create: (_) => _FakeAccountsRepository([]),
-              ),
-              ChangeNotifierProvider<SessionController>(
-                create: (_) => _FakeSessionController(),
-              ),
-              Provider<PreferencesController?>(create: (_) => null),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SummaryTab(space: pfSpace, onOpenTab: (_, {filter}) {}),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Botão deve existir com rótulo curto e NÃO com a versão estendida
-        expect(find.text('Registrar despesa paga'), findsOneWidget);
-        expect(
-          find.text('Registrar despesa paga (débito em conta)'),
-          findsNothing,
-        );
-
-        // Em desktop (1280px), o botão deve ter largura contida (<= 320px)
-        final btnFinder = find.byKey(
-          const ValueKey('summary_direct_expense_button'),
-        );
-        expect(btnFinder, findsOneWidget);
-
-        final btnSize = tester.getSize(btnFinder);
-        expect(
-          btnSize.width,
-          lessThanOrEqualTo(320.0),
-          reason: 'Em desktop, o botão deve estar contido em até 320px',
-        );
-      },
-    );
-
-    testWidgets(
-      'PEND-010: Botão "Registrar despesa paga" em mobile (375px) ocupa largura total e minHeight >= 44',
-      (tester) async {
-        tester.view.physicalSize = const Size(375, 812);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              Provider<SummaryRepository>(
-                create: (_) => _FakeSummaryRepository(fakeSummary),
-              ),
-              Provider<AccountsRepository>(
-                create: (_) => _FakeAccountsRepository([]),
-              ),
-              ChangeNotifierProvider<SessionController>(
-                create: (_) => _FakeSessionController(),
-              ),
-              Provider<PreferencesController?>(create: (_) => null),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SummaryTab(space: pfSpace, onOpenTab: (_, {filter}) {}),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final btnFinder = find.byKey(
-          const ValueKey('summary_direct_expense_button'),
-        );
-        expect(btnFinder, findsOneWidget);
-
-        final btnSize = tester.getSize(btnFinder);
-        expect(
-          btnSize.width,
-          greaterThan(300.0),
-          reason: 'Em mobile, o botão ocupa toda a largura útil do container',
+          tester.getTopLeft(receivables).dx,
+          greaterThan(tester.getTopRight(payables).dx),
         );
         expect(
-          btnSize.height,
-          greaterThanOrEqualTo(44.0),
-          reason: 'Em mobile, a altura do botão deve ser ergonômica (>= 44px)',
+          tester.getTopLeft(receivables).dy,
+          tester.getTopLeft(payables).dy,
         );
+        // O lançamento fica só no botão Lançar, sem atalhos repetidos aqui.
+        expect(find.textContaining('Registrar'), findsNothing);
       },
     );
   });

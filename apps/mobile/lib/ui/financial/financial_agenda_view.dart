@@ -22,11 +22,9 @@ class _GroupHeaderEntry<T extends FinancialItemView> extends _AgendaEntry<T> {
   final bool isExpanded;
 }
 
-class _DesktopTableHeaderEntry<T extends FinancialItemView>
-    extends _AgendaEntry<T> {
-  const _DesktopTableHeaderEntry({required this.group});
-
-  final FinancialDueDateGroup group;
+/// Títulos das colunas: uma vez só, acima de todos os grupos.
+class _TableHeaderEntry<T extends FinancialItemView> extends _AgendaEntry<T> {
+  const _TableHeaderEntry();
 }
 
 class _ItemEntry<T extends FinancialItemView> extends _AgendaEntry<T> {
@@ -49,7 +47,7 @@ List<_AgendaEntry<T>> _buildAgendaEntries<T extends FinancialItemView>({
   required Set<FinancialDueDateGroup> expandedGroups,
   required bool isDesktop,
 }) {
-  final entries = <_AgendaEntry<T>>[];
+  final entries = <_AgendaEntry<T>>[if (isDesktop) _TableHeaderEntry<T>()];
 
   for (final group in FinancialDueDateGroup.values) {
     final summary = grouped[group];
@@ -65,9 +63,6 @@ List<_AgendaEntry<T>> _buildAgendaEntries<T extends FinancialItemView>({
     );
 
     if (isExpanded) {
-      if (isDesktop) {
-        entries.add(_DesktopTableHeaderEntry<T>(group: group));
-      }
       for (int i = 0; i < summary.items.length; i++) {
         entries.add(
           _ItemEntry<T>(
@@ -87,7 +82,7 @@ List<_AgendaEntry<T>> _buildAgendaEntries<T extends FinancialItemView>({
 /// Visão unificada da agenda financeira com virtualização real por item.
 ///
 /// Tanto no Desktop quanto no Mobile, cada linha de tabela ou card é renderizado
-/// sob demanda através de um único [ListView.builder], sem instanciar todos os widgets
+/// sob demanda através de um único [SliverList.builder], sem instanciar todos os widgets
 /// simultaneamente quando um grupo possui 110, 500 ou mais lançamentos.
 class FinancialAgendaView<T extends FinancialItemView> extends StatelessWidget {
   const FinancialAgendaView({
@@ -104,9 +99,6 @@ class FinancialAgendaView<T extends FinancialItemView> extends StatelessWidget {
     this.quickActionIcon,
     this.onQuickAction,
     this.isQuickActionEnabled,
-    this.singularLabel = 'item',
-    this.pluralLabel = 'itens',
-    this.emptyMessage = 'Nenhum registro financeiro encontrado para a busca ou filtro aplicado.',
   });
 
   final List<T> items;
@@ -121,42 +113,9 @@ class FinancialAgendaView<T extends FinancialItemView> extends StatelessWidget {
   final IconData? quickActionIcon;
   final FinancialItemActionCallback<T>? onQuickAction;
   final bool Function(T item)? isQuickActionEnabled;
-  final String singularLabel;
-  final String pluralLabel;
-  final String emptyMessage;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.search_off_rounded,
-                size: 40,
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.6,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                emptyMessage,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     final grouped = groupFinancialItems<T>(items);
     final entries = _buildAgendaEntries<T>(
       grouped: grouped,
@@ -164,14 +123,13 @@ class FinancialAgendaView<T extends FinancialItemView> extends StatelessWidget {
       isDesktop: isDesktop,
     );
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
+    return SliverList.builder(
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
 
         if (entry is _GroupHeaderEntry<T>) {
-          final isFirstGroup = index == 0;
+          final isFirstGroup = index == (isDesktop ? 1 : 0);
           return Padding(
             padding: EdgeInsets.only(
               top: isFirstGroup ? 0 : 12,
@@ -183,19 +141,14 @@ class FinancialAgendaView<T extends FinancialItemView> extends StatelessWidget {
               total: entry.summary.total,
               isExpanded: entry.isExpanded,
               onToggleExpanded: () => onToggleGroup(entry.group),
-              singularLabel: singularLabel,
-              pluralLabel: pluralLabel,
             ),
           );
         }
 
-        if (entry is _DesktopTableHeaderEntry<T>) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: FinancialDesktopTableHeader(
-              isSelectionActive: isSelectionActive,
-              hasQuickAction: quickActionLabel != null,
-            ),
+        if (entry is _TableHeaderEntry<T>) {
+          return FinancialDesktopTableHeader(
+            isSelectionActive: isSelectionActive,
+            hasQuickAction: quickActionLabel != null,
           );
         }
 

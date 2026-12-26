@@ -54,15 +54,15 @@ void main() {
       // AC-EMP-009: o menu compacto mantém as opções de conta sem Empréstimos.
       await tester.tap(find.byTooltip('Conta'));
       await tester.pumpAndSettle();
-      expect(find.text('Categorias'), findsOneWidget);
+      expect(find.text('Cartões'), findsOneWidget);
       expect(find.text('Empréstimos'), findsNothing);
-      await tester.tapAt(const Offset(64, 500));
+      await tester.tapAt(const Offset(64, 20));
       await tester.pumpAndSettle();
 
       // Valida espaço inicial PF
       expect(find.text('Saldo disponível'), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
 
       // Valida que o tema aplicado é o de PF
       final themeContext = tester.element(find.text('Saldo disponível'));
@@ -82,19 +82,18 @@ void main() {
 
       // Inicialmente PF
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
 
       // Alterna para PJ no seletor de espaços
-      final pjSegment = find.descendant(
-        of: find.byType(SegmentedButton<int>),
-        matching: find.text('PJ'),
-      );
+      await tester.tap(find.byKey(const ValueKey('space_selector')));
+      await tester.pumpAndSettle();
+      final pjSegment = find.byKey(const ValueKey('space_option_PJ'));
       expect(pjSegment, findsOneWidget);
       await tester.tap(pjSegment);
       await tester.pumpAndSettle();
 
       // Confirma que agora estamos em PJ
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
       expect(find.text(r'R$ 5.000,00'), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsNothing);
 
@@ -119,15 +118,14 @@ void main() {
       );
 
       // Alterna de volta para PF
-      final pfSegment = find.descendant(
-        of: find.byType(SegmentedButton<int>),
-        matching: find.text('PF'),
-      );
+      await tester.tap(find.byKey(const ValueKey('space_selector')));
+      await tester.pumpAndSettle();
+      final pfSegment = find.byKey(const ValueKey('space_option_PF'));
       await tester.tap(pfSegment);
       await tester.pumpAndSettle();
 
       // Confirma restauração dos dados e tema de PF
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
       expect(find.text(r'R$ 5.000,00'), findsNothing);
 
@@ -177,7 +175,7 @@ void main() {
 
       final resumoTab = find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Dashboard'),
+        matching: find.text('Início'),
       );
       await tester.tap(resumoTab);
       await tester.pumpAndSettle();
@@ -209,7 +207,7 @@ void main() {
   );
 
   testWidgets(
-    'HomeShell: em largura >= 840 exibe Top Bar superior com navegação desktop, perfil clicável e sininho',
+    'HomeShell: em largura >= 840 exibe o menu lateral, o menu do usuário e o sininho',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -223,8 +221,8 @@ void main() {
       // Em desktop, não deve renderizar NavigationBar inferior
       expect(find.byType(NavigationBar), findsNothing);
 
-      // Deve renderizar itens da Top Bar superior
-      expect(find.text('Dashboard'), findsWidgets);
+      // Deve renderizar os destinos do menu lateral
+      expect(find.text('Início'), findsWidgets);
       expect(find.text('Extrato'), findsOneWidget);
       expect(find.text('A receber'), findsWidgets);
       expect(find.text('A pagar'), findsWidgets);
@@ -237,12 +235,14 @@ void main() {
 
       expect(find.text('Nenhuma movimentação encontrada'), findsOneWidget);
 
-      // Pill de perfil do usuário exibe o nome e clicá-lo abre o modal de edição
+      // O nome abre o menu do usuário, que leva à edição do perfil
       expect(find.text('Pessoa Teste'), findsOneWidget);
       await tester.tap(find.text('Pessoa Teste'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar perfil'));
+      await tester.pumpAndSettle();
 
-      expect(find.text('Editar perfil'), findsOneWidget);
+      expect(find.text('Seu nome'), findsOneWidget);
       // Fecha modal de perfil
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();

@@ -18,6 +18,12 @@ class AppBrand {
 
   /// Cor teal oficial do símbolo e da palavra FINANCE na marca.
   static const Color brandTeal = Color(0xFF177864);
+
+  /// Variante clara do teal, para leitura sobre fundos escuros.
+  static const Color brandTealOnDark = Color(0xFF34C3A3);
+
+  static Color tealFor(Brightness brightness) =>
+      brightness == Brightness.dark ? brandTealOnDark : brandTeal;
 }
 
 /// Símbolo isolado oficial do BigDev.Z Finance com fundo transparente real.
@@ -42,6 +48,8 @@ class BrandSymbol extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final innerSize = (size - padding * 2).clamp(8.0, size);
+    final onDark = Theme.of(context).brightness == Brightness.dark;
+    final tinted = onDark && !monochromeWhite;
 
     Widget symbol = SizedBox(
       width: size,
@@ -49,7 +57,10 @@ class BrandSymbol extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(padding),
         child: Image.asset(
-          monochromeWhite ? AppBrand.symbolWhiteAsset : AppBrand.symbolAsset,
+          monochromeWhite || tinted
+              ? AppBrand.symbolWhiteAsset
+              : AppBrand.symbolAsset,
+          color: tinted ? AppBrand.brandTealOnDark : null,
           width: innerSize,
           height: innerSize,
           fit: BoxFit.contain,
@@ -153,13 +164,13 @@ class BrandHeader extends StatelessWidget {
                     height: 1.1,
                   ),
                 ),
-                const Text(
+                Text(
                   '.Z',
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
-                    color: AppBrand.brandTeal,
+                    color: AppBrand.tealFor(Theme.of(context).brightness),
                     letterSpacing: -0.4,
                     height: 1.1,
                   ),
@@ -190,7 +201,7 @@ class BrandWatermark extends StatelessWidget {
   const BrandWatermark({
     super.key,
     this.size = 140,
-    this.opacity = 0.07,
+    this.opacity = 0.03,
     this.color = Colors.white,
   });
 
@@ -205,7 +216,7 @@ class BrandWatermark extends StatelessWidget {
       bottom: -size * 0.14,
       child: IgnorePointer(
         child: Opacity(
-          opacity: opacity.clamp(0.06, 0.10),
+          opacity: opacity.clamp(0.02, 0.05),
           child: Image.asset(
             AppBrand.symbolWhiteAsset,
             width: size,

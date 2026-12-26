@@ -7,6 +7,18 @@
 
 ---
 
+
+## Etapas 2 e 3 do redesenho: Início e listas (2026-12-23)
+
+- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/inicio-e-listas`, a partir de `69ffb62`. Sem commit; commit, push e PR exigem autorização própria.
+- **Telas:** Início, Extrato, Contas, A pagar e A receber redesenhados. A pagar e A receber usam a base única `lib/ui/financial/financial_agenda_page.dart`.
+- **API:** previsão diária, resultado mensal e categorias do mês no resumo (`SpaceOverview`); `due_from`/`due_to` nas listas. Sem migração.
+- **Defeitos corrigidos:** "Selecionar todas" marcava contas fora da tela; o aviso de vencidas contava contas ainda não vencidas ao avançar o mês.
+- **Critérios:** AC-FIN-042 a 045 e AC-UI-030 a 040; AC-UI-009, 013 e 014 atualizados.
+- **Validação:** 443 testes do app, 262 da API, 15 de domínio, analyze, Pint, formatação e testes de infraestrutura, executados por partes. Telas conferidas no navegador em computador, celular e tema escuro.
+- **Bigdevz Central:** sem impacto; mudança interna de interface e leitura.
+- **Pendências:** `make check` em execução única antes de qualquer push; `integration_test/` teve textos atualizados, mas não foi executado (exige dispositivo). Publicar a API antes do web: o Início novo depende dos campos novos do resumo.
+
 ## 1. O que foi feito nesta sessão
 - **Consulta Assistida de Cotação de Mercado na Carteira Wise (`AC-WISE-010` / `PEND-014`):**
   - **Backend (Laravel):**
@@ -62,9 +74,30 @@ git status && git log -n 3 --oneline
 
 ## Continuidade: correções das telas web (2026-12-23)
 
-- **Estado:** correções concluídas no worktree `.worktrees/fix-telas-web`, branch `fix/telas-web`, a partir de `origin/dev` (`fcd2b9f`, v2.3.0). Sem commit; aguarda autorização.
+- **Estado:** integradas à `dev` pelo PR 35 (`3b56893`). Ainda não publicadas em produção (v2.3.0).
 - **Escopo:** AC-UI-018 a AC-UI-022, AC-FIN-038 e `make seed`.
 - **Validação:** 409 testes Flutter, 247 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e navegação no web local com dados fictícios.
 - **Meu Pluggy:** preservado na branch local `feature/meu-pluggy` (`5aa9471`), sem push.
 - **Pendências:** o card "Valores a informar" do Dashboard ainda conta todas as ocorrências futuras. O commit local de logos `40627bb` não está nesta branch.
-- **Próxima ação:** commit, push e PR para a `dev`, cada um com autorização própria.
+- **Próxima ação:** promoção `dev` → `main` e tag, quando Jeann Lucas pedir.
+
+---
+
+## Continuidade: lançamento rápido (2026-12-23)
+
+- **Estado:** concluído no worktree `.worktrees/fix-telas-web`, branch `feature/lancamento-rapido`, a partir da `dev` (`3b56893`), com commit local (`59e2758`). Push adiado por decisão de Jeann.
+- **Escopo:** AC-FIN-039, AC-FIN-040, AC-UI-023 e AC-UI-024.
+- **Migration:** `agreements.is_direct_income` (booleano, padrão falso, reversível). API e web devem ser publicadas juntas.
+- **Marca:** logo nova trazida da `dev` local (`40627bb` → `cf3a09c`), com teal claro em fundos escuros e marca-d'água mais discreta.
+- **Validação:** 416 testes Flutter, 252 da API, 15 de domínio, Pint, análise, formatação, 6 scripts de infraestrutura e uso no web local com dados fictícios. `make check` completo aprovado.
+- **Central:** sem impacto administrativo; mudança interna de lançamento.
+- **Pendências:** transferência e nova conta bancária ainda fecham sem aviso; o cadastro de conta a receber não envia chave idempotente; grupos 2 (celular) e 3 (clareza) da avaliação de uso.
+
+## Continuidade: menu novo, etapa 1 do redesenho (2026-12-23)
+
+- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/menu-lateral`, a partir de `59e2758`. Commit local `69ffb62`; push e PR exigem autorização própria.
+- **Escopo:** AC-FIN-041 e AC-UI-025 a AC-UI-029; AC-UI-016 e AC-UI-020 atualizados.
+- **Decisões:** nomes simples (Início, Previsão de saldo, Conferir com o banco); menu estreito mantém o nome sob o ícone; Categorias segue em Configurações.
+- **Correção encontrada no caminho:** cadastros cancelados entravam em avisos, "A receber" e contagem de vencidas.
+- **Central:** sem impacto administrativo; mudança interna de navegação e avisos.
+- **Próximas etapas:** 2, Dashboard (atalhos repetidos com o botão Lançar, "Precisa da sua atenção"); 3, Extrato, A pagar, A receber e Contas (transferência conta como entrada e saída nos totais do Extrato).

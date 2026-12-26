@@ -60,20 +60,25 @@ void main() {
     await login(tester, 'senha-certa');
 
     expect(find.text(r'R$ 1.000,00'), findsOneWidget);
-    expect(find.text('Pessoal (PF)'), findsOneWidget);
+    expect(find.textContaining('Pessoal · '), findsOneWidget);
     expect(storage.values['auth_token'], 'token-valido');
 
     // A troca invalida a tela na hora: enquanto o PJ carrega, nada do PF aparece.
     backend.holds['GET /spaces/2/summary'] = Completer<void>();
-    await tester.tap(find.text('PJ'));
+    await tester.tap(find.byKey(const ValueKey('space_selector')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('space_option_PJ')));
+    // O menu fecha em um quadro e a troca acontece no seguinte.
+    await tester.pump();
     await tester.pump();
     expect(find.text(r'R$ 1.000,00'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('Carregando'), findsOneWidget);
 
     backend.holds.remove('GET /spaces/2/summary')!.complete();
     await tester.pumpAndSettle();
     expect(find.text(r'R$ 5.000,00'), findsOneWidget);
-    expect(find.text('Empresa (PJ)'), findsOneWidget);
+    expect(find.textContaining('Empresa · '), findsOneWidget);
     expect(find.text(r'R$ 1.000,00'), findsNothing);
     expect(storage.values['active_space_id'], '2');
   });
@@ -85,7 +90,10 @@ void main() {
     backend.holds['GET /spaces/1/summary'] = Completer<void>();
     await login(tester, 'senha-certa');
     // Troca antes de o PF responder.
-    await tester.tap(find.text('PJ'));
+    await tester.tap(find.byKey(const ValueKey('space_selector')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('space_option_PJ')));
     await tester.pumpAndSettle();
     backend.holds.remove('GET /spaces/1/summary')!.complete();
     await tester.pumpAndSettle();
@@ -101,7 +109,7 @@ void main() {
     storage.values['active_space_id'] = '2';
     await start(tester);
 
-    expect(find.text('Empresa (PJ)'), findsOneWidget);
+    expect(find.textContaining('Empresa · '), findsOneWidget);
     expect(find.text(r'R$ 5.000,00'), findsOneWidget);
     expect(
       backend.requests.map((request) => request.url.path),

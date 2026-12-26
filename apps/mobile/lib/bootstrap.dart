@@ -6,6 +6,7 @@ import 'app.dart';
 import 'core/api_client.dart';
 import 'core/token_storage.dart';
 import 'features/accounts/accounts_repository.dart';
+import 'features/accounts/last_used_account.dart';
 import 'features/accounts/opening_adjustments.dart';
 import 'features/agreements/agreements_repository.dart';
 import 'features/agreements/receipt_attempts.dart';
@@ -32,6 +33,7 @@ Widget buildApp({
       Provider.value(value: api),
       Provider(create: (_) => AccountsRepository(api)),
       Provider(create: (_) => CategoriesRepository(api)),
+      Provider(create: (_) => LastUsedAccount(storage)),
       Provider(
         create: (context) => OpeningAdjustments(
           repository: context.read<AccountsRepository>(),

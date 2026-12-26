@@ -235,9 +235,9 @@ void main() {
       reason: 'Dashboard deve abrir após login',
     );
     expect(
-      find.text('Pessoal (PF)'),
-      findsOneWidget,
-      reason: 'Espaço inicial deve ser Pessoal (PF)',
+      find.text('PF'),
+      findsWidgets,
+      reason: 'Espaço inicial deve ser o pessoal',
     );
     await capture('${prefix}_01_dashboard_initial');
 
@@ -269,15 +269,9 @@ void main() {
     // ========================================================================
     // 3. FLUXO WISE: REGISTRO DE DESPESA NO DÉBITO COM TECLADO NA TELA
     // ========================================================================
-    final directExpenseBtn = find.byKey(
-      const ValueKey('summary_direct_expense_button'),
-    );
-    expect(
-      directExpenseBtn,
-      findsOneWidget,
-      reason: 'Botão "Registrar despesa paga" é obrigatório no Dashboard PF',
-    );
-    await tester.tap(directExpenseBtn);
+    await tester.tap(find.byKey(const ValueKey('launch_button')).last);
+    await settle(30);
+    await tester.tap(find.text('Já paguei'));
     await settle(30);
 
     expect(
@@ -546,11 +540,7 @@ void main() {
     // ========================================================================
     await selectSpace('PJ');
     await settle(40);
-    expect(
-      find.text('Empresa (PJ)'),
-      findsOneWidget,
-      reason: 'Espaço PJ deve estar ativo',
-    );
+    expect(find.text('PJ'), findsWidgets, reason: 'Espaço PJ deve estar ativo');
 
     await selectTabByIndex(4); // Aba Contas
     await settle(30);

@@ -138,10 +138,11 @@ class CashFlowController extends Controller
 
             // Se o dia já passou ou é hoje, o realizado compõe o caixa
             // Se o dia é futuro, o projetado compõe a projeção
-            $isPastOrToday = $dayStr <= $todayStr;
-            $netChange = $isPastOrToday
-                ? ($realizedInflow - $realizedOutflow)
-                : ($projectedInflow - $projectedOutflow);
+            // Hoje soma os dois: o que já foi pago e o que ainda vence no dia
+            $netChange = $dayStr <= $todayStr ? $realizedInflow - $realizedOutflow : 0;
+            if ($dayStr > $todayStr || ($dayStr === $todayStr && $view === 'cash')) {
+                $netChange += $projectedInflow - $projectedOutflow;
+            }
 
             $runningBalanceCents += $netChange;
 
@@ -237,7 +238,7 @@ class CashFlowController extends Controller
 
         $openingTotal = 0;
         foreach ($accounts as $acc) {
-            if ($acc->opening_balance_date->toDateString() < $startDateStr) {
+            if ($acc->opening_balance_date->toDateString() <= $startDateStr) {
                 $openingTotal += $acc->opening_balance_cents;
             }
         }

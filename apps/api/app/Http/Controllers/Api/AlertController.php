@@ -112,30 +112,33 @@ class AlertController extends Controller
 
         $alerts = [];
 
-        // 1. Contas a pagar vencidas
-        $overduePayables = $space->payables()
+        // 1. Contas a pagar vencidas ou que vencem hoje
+        $duePayables = $space->payables()
             ->whereNull('cancelled_at')
             ->whereNotNull('amount_cents')
             ->whereColumn('paid_cents', '<', 'amount_cents')
-            ->where('due_date', '<', $today)
+            ->where('due_date', '<=', $today)
             ->orderBy('due_date')
             ->get();
 
-        foreach ($overduePayables as $payable) {
-            $key = "payable:{$payable->id}";
+        foreach ($duePayables as $payable) {
+            $dueToday = $payable->due_date->toDateString() === $today;
+            // Chave própria: dispensar o aviso de hoje não esconde o atraso de amanhã.
+            $key = "payable:{$payable->id}".($dueToday ? ':today' : '');
             $state = $states->get($key);
             $remaining = $payable->remainingCents() ?? 0;
 
             $alerts[] = [
                 'key' => $key,
                 'target_id' => $payable->id,
-                'type' => 'payable_overdue',
-                'title' => 'Conta a pagar vencida: '.$payable->description,
-                'description' => "Venceu em {$payable->due_date->format('d/m/Y')}. Restante: ".Money::fromCents($remaining),
+                'type' => $dueToday ? 'payable_due_today' : 'payable_overdue',
+                'name' => $payable->description,
+                'title' => ($dueToday ? 'Conta a pagar vence hoje: ' : 'Conta a pagar vencida: ').$payable->description,
+                'description' => ($dueToday ? 'Vence hoje' : "Venceu em {$payable->due_date->format('d/m/Y')}").'. Restante: '.Money::fromCents($remaining),
                 'due_date' => $payable->due_date->toDateString(),
                 'amount' => Money::fromCents($remaining),
                 'amount_cents' => $remaining,
-                'is_critical' => true,
+                'is_critical' => ! $dueToday,
                 'is_read' => $state?->isRead() ?? false,
                 'is_dismissed' => $state?->isDismissed() ?? false,
                 'read_at' => $state?->read_at?->toIso8601String(),
@@ -143,29 +146,33 @@ class AlertController extends Controller
             ];
         }
 
-        // 2. Contas a receber (parcelas) vencidas
-        $overdueInstallments = $space->installments()
+        // 2. Contas a receber (parcelas) vencidas ou que vencem hoje
+        $dueInstallments = $space->installments()
             ->with('agreement')
+            ->whereHas('agreement', fn ($query) => $query->whereNull('cancelled_at'))
             ->whereColumn('received_cents', '<', 'amount_cents')
-            ->where('due_date', '<', $today)
+            ->where('due_date', '<=', $today)
             ->orderBy('due_date')
             ->get();
 
-        foreach ($overdueInstallments as $installment) {
-            $key = "installment:{$installment->id}";
+        foreach ($dueInstallments as $installment) {
+            $dueToday = $installment->due_date->toDateString() === $today;
+            $key = "installment:{$installment->id}".($dueToday ? ':today' : '');
             $state = $states->get($key);
             $remaining = $installment->remainingCents() ?? 0;
 
             $alerts[] = [
                 'key' => $key,
                 'target_id' => $installment->id,
-                'type' => 'installment_overdue',
-                'title' => 'Conta a receber vencida: '.($installment->agreement?->description ?? 'Parcela'),
-                'description' => "Venceu em {$installment->due_date->format('d/m/Y')}. Restante: ".Money::fromCents($remaining),
+                'agreement_id' => $installment->agreement_id,
+                'type' => $dueToday ? 'installment_due_today' : 'installment_overdue',
+                'name' => $installment->agreement?->description ?? 'Parcela',
+                'title' => ($dueToday ? 'Conta a receber vence hoje: ' : 'Conta a receber vencida: ').($installment->agreement?->description ?? 'Parcela'),
+                'description' => ($dueToday ? 'Vence hoje' : "Venceu em {$installment->due_date->format('d/m/Y')}").'. Restante: '.Money::fromCents($remaining),
                 'due_date' => $installment->due_date->toDateString(),
                 'amount' => Money::fromCents($remaining),
                 'amount_cents' => $remaining,
-                'is_critical' => true,
+                'is_critical' => ! $dueToday,
                 'is_read' => $state?->isRead() ?? false,
                 'is_dismissed' => $state?->isDismissed() ?? false,
                 'read_at' => $state?->read_at?->toIso8601String(),
@@ -191,6 +198,7 @@ class AlertController extends Controller
                 'key' => $key,
                 'target_id' => $payable->id,
                 'type' => 'awaiting_amount',
+                'name' => $payable->description,
                 'title' => 'Aguardando valor: '.$payable->description,
                 'description' => "Vencimento previsto para {$payable->due_date->format('d/m/Y')}.",
                 'due_date' => $payable->due_date->toDateString(),

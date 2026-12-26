@@ -5,19 +5,26 @@ namespace App\Http\Controllers\Api;
 use App\Actions\Receivables\ChangeAgreements;
 use App\Actions\Receivables\CreateAgreement;
 use App\Actions\Receivables\GenerateReceivables;
+use App\Actions\Receivables\IdempotentOperations;
+use App\Actions\Receivables\RegisterDirectIncome;
 use App\Domain\Receivables\Money;
+use App\Http\Controllers\Api\Concerns\HandlesIdempotency;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AgreementResource;
+use App\Models\Receipt;
 use App\Rules\MoneyAmount;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class AgreementController extends Controller
 {
+    use HandlesIdempotency;
+
     private const STATUSES = ['all', 'open', 'overdue', 'today', 'next_30_days', 'paid', 'cancelled'];
 
     public function index(Request $request, string $space): AnonymousResourceCollection
@@ -25,6 +32,8 @@ class AgreementController extends Controller
         $data = $request->validate([
             'status' => ['nullable', Rule::in(self::STATUSES)],
             'category_id' => ['nullable', 'integer'],
+            'due_from' => ['nullable', 'date_format:Y-m-d'],
+            'due_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:due_from'],
         ]);
         $status = $data['status'] ?? 'open';
 
@@ -37,6 +46,11 @@ class AgreementController extends Controller
 
         if (! empty($data['category_id'])) {
             $query->where('category_id', $data['category_id']);
+        }
+        if (! empty($data['due_from']) || ! empty($data['due_to'])) {
+            $query->whereHas('installments', fn ($q) => $q
+                ->when($data['due_from'] ?? null, fn ($sub, $from) => $sub->where('due_date', '>=', $from))
+                ->when($data['due_to'] ?? null, fn ($sub, $to) => $sub->where('due_date', '<=', $to)));
         }
 
         match ($status) {
@@ -168,6 +182,42 @@ class AgreementController extends Controller
         );
 
         return (new AgreementResource($agreement->load('installments', 'category')))->withInstallments()->response()->setStatusCode(201);
+    }
+
+    /** Receita já recebida: cadastra e recebe numa única confirmação. */
+    public function directIncome(Request $request, string $space, RegisterDirectIncome $action, IdempotentOperations $keys): JsonResponse
+    {
+        $space = $this->space($request, $space);
+        $space->ensureCan($request->user(), 'create_agreement');
+        $space->ensureCan($request->user(), 'receive_installment');
+        $key = $this->idempotencyKey($request);
+
+        $rules = [
+            'account_id' => ['required', 'integer', 'min:1', 'max:9223372036854775807'],
+            'amount' => ['required', new MoneyAmount],
+            'received_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.GenerateReceivables::today()],
+            'description' => ['required', 'string', 'max:120'],
+            'category_id' => ['nullable', 'integer'],
+        ];
+        $fingerprint = RegisterDirectIncome::fingerprint($space, $request->only(array_keys($rules)));
+        $validator = Validator::make($request->all(), $rules, [
+            'received_on.before_or_equal' => 'A data do recebimento não pode estar no futuro.',
+        ]);
+        if ($validator->fails()) {
+            return $this->rejection($key, $keys->reject($request->user(), $space, $key, IdempotentOperations::RECEIPT, $fingerprint, $validator->errors()->toArray()));
+        }
+
+        $result = $action->handle($request->user(), $space, $validator->validated(), $key, $fingerprint);
+        if ($result->rejected()) {
+            return $this->rejection($key, $result);
+        }
+
+        $agreement = Receipt::query()->where('space_id', $space->id)->findOrFail($result->receiptId)
+            ->installment->agreement->load('installments', 'category');
+
+        return (new AgreementResource($agreement))->withInstallments()
+            ->additional(['idempotency' => $this->idempotency($key, $result)])
+            ->response()->setStatusCode($result->replayed ? 200 : 201);
     }
 
     public function show(Request $request, string $space, string $agreement): AgreementResource

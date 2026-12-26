@@ -92,7 +92,7 @@ void main() {
 
       // Aba Contas a receber
       await tapDestination('A receber');
-      expect(find.text('Contas a receber'), findsOneWidget);
+      expect(find.text('A receber'), findsWidgets);
       expect(find.text('Nova conta a receber'), findsOneWidget);
       expect(
         find.byType(FloatingActionButton),
@@ -153,13 +153,13 @@ void main() {
 
       // Aba Contas a receber (PJ)
       await tapDestination('A receber');
-      expect(find.text('Contas a receber'), findsOneWidget);
+      expect(find.text('A receber'), findsWidgets);
       expect(find.text('Nova conta a receber'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
       await capture('evidence_pj_03_receber');
 
       // Aba Resumo (PJ) - verificar gradiente verde esmeralda e proporção
-      await tapDestination('Resumo');
+      await tapDestination('Início');
       await capture('evidence_pj_04_resumo');
 
       // Volta para PF e abre formulário de Nova conta a pagar para verificar seletor
@@ -196,13 +196,13 @@ void main() {
       await settle();
 
       // Volta para Resumo, testa clique no alerta de vencidas
-      await tapDestination('Resumo');
+      await tapDestination('Início');
 
       final alertFinder = find.textContaining('parcelas vencidas a receber');
       if (alertFinder.evaluate().isNotEmpty) {
         await tester.tap(alertFinder.first);
         await settle();
-        expect(find.text('Contas a receber'), findsOneWidget);
+        expect(find.text('A receber'), findsWidgets);
         // Confirma que abriu com Vencidas selecionado
         await capture('evidence_pf_06_receber_from_summary_alert');
 

@@ -96,7 +96,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Planejamento e Fluxo de Caixa'), findsOneWidget);
+    expect(find.text('Previsão de saldo'), findsOneWidget);
     expect(find.text('Filtros e Projeção'), findsOneWidget);
     expect(find.text('30 dias'), findsOneWidget);
     expect(find.text('60 dias'), findsOneWidget);

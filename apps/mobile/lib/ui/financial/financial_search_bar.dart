@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/dates.dart';
 import '../../features/categories/category.dart';
-import '../../features/categories/category_filter_chip.dart';
 import '../app_icons.dart';
 import '../app_tokens.dart';
 import 'financial_item_view.dart';
@@ -442,60 +441,6 @@ List<T> filterAndSortFinancialItems<T extends FinancialItemView>(
   return filtered;
 }
 
-/// Abre o Bottom Sheet deslizante com filtros avançados no Mobile.
-/// Agrupa os filtros visíveis da página no desktop.
-class FinancialFilterPanel extends StatelessWidget {
-  const FinancialFilterPanel({
-    super.key,
-    required this.period,
-    required this.controls,
-    this.onClear,
-  });
-
-  final Widget period;
-  final Widget controls;
-  final VoidCallback? onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      key: const ValueKey('financial-filter-panel'),
-      padding: const EdgeInsets.all(AppTokens.p12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppTokens.r12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppTokens.p16,
-            runSpacing: AppTokens.p8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Icon(Icons.date_range_outlined, size: 18),
-              Text('Período', style: theme.textTheme.labelLarge),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 330),
-                child: period,
-              ),
-              if (onClear != null)
-                TextButton(
-                  onPressed: onClear,
-                  child: const Text('Limpar filtros'),
-                ),
-            ],
-          ),
-          const Divider(height: 18),
-          controls,
-        ],
-      ),
-    );
-  }
-}
-
 /// Estado vazio contextual dentro da área de resultados.
 class FinancialEmptyPanel extends StatelessWidget {
   const FinancialEmptyPanel({
@@ -552,111 +497,28 @@ class FinancialEmptyPanel extends StatelessWidget {
   }
 }
 
-Future<void> showFinancialFiltersSheet({
-  required BuildContext context,
-  required String currentStatus,
-  required Map<String, String> statusOptions,
-  required ValueChanged<String> onStatusSelected,
-  required int? currentCategoryId,
-  required ValueChanged<int?> onCategorySelected,
-  required int spaceId,
-  required String categoryType,
-}) async {
-  var status = currentStatus;
-  var categoryId = currentCategoryId;
-
-  final apply = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (ctx, update) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Filtros', style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              const Text('Situação'),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in statusOptions.entries)
-                    ChoiceChip(
-                      label: Text(entry.value),
-                      selected: status == entry.key,
-                      onSelected: (_) => update(() => status = entry.key),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              CategoryFilterChip(
-                spaceId: spaceId,
-                type: categoryType,
-                selectedCategoryId: categoryId,
-                onChanged: (id) => update(() => categoryId = id),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('Aplicar filtros'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('Cancelar'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-  if (apply != true || !context.mounted) return;
-  if (status != currentStatus) onStatusSelected(status);
-  if (categoryId != currentCategoryId) onCategorySelected(categoryId);
-}
-
-/// Barra de busca textual e controles de ordenação e filtros rápidos.
-class FinancialSearchBar extends StatefulWidget {
-  const FinancialSearchBar({
+/// Campo de busca com botão de limpar, controlado por quem o usa.
+class CompactSearchField extends StatefulWidget {
+  const CompactSearchField({
     super.key,
     required this.query,
-    required this.onQueryChanged,
-    required this.sort,
-    required this.onSortChanged,
-    this.onOpenFilters,
-    this.activeFiltersCount = 0,
-    this.hintText = 'Buscar por descrição, fornecedor ou cliente...',
-    this.activeFilterChips = const [],
-    this.onClearAllFilters,
+    required this.onChanged,
+    required this.hintText,
   });
 
   final String query;
-  final ValueChanged<String> onQueryChanged;
-  final FinancialSortOption sort;
-  final ValueChanged<FinancialSortOption> onSortChanged;
-  final VoidCallback? onOpenFilters;
-  final int activeFiltersCount;
+  final ValueChanged<String> onChanged;
   final String hintText;
-  final List<Widget> activeFilterChips;
-  final VoidCallback? onClearAllFilters;
 
   @override
-  State<FinancialSearchBar> createState() => _FinancialSearchBarState();
+  State<CompactSearchField> createState() => _CompactSearchFieldState();
 }
 
-class _FinancialSearchBarState extends State<FinancialSearchBar> {
+class _CompactSearchFieldState extends State<CompactSearchField> {
   late final _controller = TextEditingController(text: widget.query);
 
   @override
-  void didUpdateWidget(covariant FinancialSearchBar oldWidget) {
+  void didUpdateWidget(covariant CompactSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_controller.text != widget.query) {
       _controller.value = TextEditingValue(
@@ -674,195 +536,113 @@ class _FinancialSearchBarState extends State<FinancialSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Linha com Campo de Busca e Botões
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: TextField(
-                  controller: _controller,
-                  onChanged: widget.onQueryChanged,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                      fontSize: 13,
-                    ),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    suffixIcon: widget.query.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => widget.onQueryChanged(''),
-                            tooltip: 'Limpar busca',
-                          )
-                        : null,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    filled: true,
-                    fillColor: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.45),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.r12),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.r12),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.outlineVariant.withValues(
-                          alpha: 0.4,
-                        ),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.r12),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
+    final scheme = Theme.of(context).colorScheme;
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTokens.r12),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return TextField(
+      controller: _controller,
+      onChanged: widget.onChanged,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 14),
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        suffixIcon: widget.query.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.clear_rounded, size: 18),
+                onPressed: () => widget.onChanged(''),
+                tooltip: 'Limpar busca',
               ),
-            ),
-            const SizedBox(width: 8),
-
-            // Menu de Ordenação
-            PopupMenuButton<FinancialSortOption>(
-              icon: MediaQuery.sizeOf(context).width >= 840
-                  ? null
-                  : Icon(widget.sort.icon, size: 20),
-              tooltip: 'Ordenar: ${widget.sort.label}',
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTokens.r12),
-              ),
-              initialValue: widget.sort,
-              onSelected: widget.onSortChanged,
-              itemBuilder: (context) => [
-                for (final opt in FinancialSortOption.values)
-                  PopupMenuItem(
-                    value: opt,
-                    child: Row(
-                      children: [
-                        Icon(
-                          opt.icon,
-                          size: 18,
-                          color: opt == widget.sort
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            opt.label,
-                            style: TextStyle(
-                              fontWeight: opt == widget.sort
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: opt == widget.sort
-                                  ? theme.colorScheme.primary
-                                  : null,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        if (opt == widget.sort)
-                          Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-              child: MediaQuery.sizeOf(context).width < 840
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(widget.sort.icon, size: 18),
-                          const SizedBox(width: 8),
-                          const Text('Ordenar'),
-                        ],
-                      ),
-                    ),
-            ),
-
-            // Botão de Filtros Avançados
-            if (widget.onOpenFilters != null) ...[
-              const SizedBox(width: 4),
-              Badge(
-                isLabelVisible: widget.activeFiltersCount > 0,
-                label: Text('${widget.activeFiltersCount}'),
-                child: IconButton.outlined(
-                  onPressed: widget.onOpenFilters,
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  tooltip: 'Filtros',
-                  style: IconButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    minimumSize: const Size(38, 38),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTokens.r12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+        isDense: true,
+        constraints: const BoxConstraints(minHeight: 44),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
         ),
+        filled: true,
+        fillColor: scheme.surface,
+        border: border(scheme.outlineVariant),
+        enabledBorder: border(scheme.outlineVariant),
+        focusedBorder: border(scheme.primary, 1.5),
+      ),
+    );
+  }
+}
 
-        // Chips de Filtros Ativos
-        if (widget.activeFilterChips.isNotEmpty || widget.query.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (widget.query.isNotEmpty)
-                InputChip(
-                  label: Text('Busca: "${widget.query}"'),
-                  onDeleted: () => widget.onQueryChanged(''),
-                  deleteIconColor: theme.colorScheme.onSurfaceVariant,
-                  visualDensity: VisualDensity.compact,
+/// Menu de ordenação da agenda; com rótulo quando há espaço.
+class FinancialSortButton extends StatelessWidget {
+  const FinancialSortButton({
+    super.key,
+    required this.sort,
+    required this.onChanged,
+    this.showLabel = false,
+  });
+
+  final FinancialSortOption sort;
+  final ValueChanged<FinancialSortOption> onChanged;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PopupMenuButton<FinancialSortOption>(
+      tooltip: 'Ordenar: ${sort.label}',
+      icon: showLabel ? null : const Icon(Icons.swap_vert_rounded, size: 22),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.r12),
+      ),
+      initialValue: sort,
+      onSelected: onChanged,
+      itemBuilder: (context) => [
+        for (final option in FinancialSortOption.values)
+          PopupMenuItem(
+            value: option,
+            child: Row(
+              children: [
+                Icon(
+                  option.icon,
+                  size: 18,
+                  color: option == sort
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
                 ),
-              ...widget.activeFilterChips,
-              if (widget.onClearAllFilters != null &&
-                  (widget.activeFilterChips.isNotEmpty ||
-                      widget.query.isNotEmpty))
-                TextButton(
-                  onPressed: widget.onClearAllFilters,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: const TextStyle(fontSize: 12),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    option.label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: option == sort
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: option == sort ? scheme.primary : null,
+                    ),
                   ),
-                  child: const Text('Limpar filtros'),
                 ),
-            ],
+                if (option == sort)
+                  Icon(Icons.check_rounded, size: 16, color: scheme.primary),
+              ],
+            ),
           ),
-        ],
       ],
+      child: showLabel
+          ? const Padding(
+              padding: EdgeInsets.all(AppTokens.p12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.swap_vert_rounded, size: 18),
+                  SizedBox(width: AppTokens.p8),
+                  Text('Ordenar'),
+                ],
+              ),
+            )
+          : null,
     );
   }
 }
@@ -1179,8 +959,8 @@ class FinancialOverdueBanner extends StatelessWidget {
               ),
               Text(
                 overdueCount == 1
-                    ? '1 conta vencida fora deste mês.'
-                    : '$overdueCount contas vencidas fora deste mês.',
+                    ? '1 conta vencida fora deste período.'
+                    : '$overdueCount contas vencidas fora deste período.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurface,

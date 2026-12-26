@@ -100,11 +100,7 @@ class AccountCard extends StatelessWidget {
                   ),
 
                   // Marca-d'água suave do gorila oficial
-                  const BrandWatermark(
-                    size: 150,
-                    opacity: 0.07,
-                    color: Colors.white,
-                  ),
+                  const BrandWatermark(size: 150),
 
                   // Conteúdo do cartão (nós semânticos descendentes excluídos nativamente
                   // pelo excludeSemantics: true no nó pai)

@@ -17,7 +17,7 @@ import 'package:bigdevz_finance/features/categories/category_badge.dart';
 import 'package:bigdevz_finance/features/home/notifications_modal.dart';
 import 'package:bigdevz_finance/features/payables/direct_expense_modal.dart';
 import 'package:bigdevz_finance/features/payables/payables_repository.dart';
-import 'package:bigdevz_finance/features/summary/dashboard_charts.dart';
+import 'package:bigdevz_finance/features/summary/summary_cards.dart';
 import 'package:bigdevz_finance/features/summary/summary.dart';
 import 'package:bigdevz_finance/ui/app_tokens.dart';
 import 'package:flutter/material.dart';
@@ -358,7 +358,7 @@ void main() {
                 key: repaintKey,
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  child: CategoryDistributionDonutCard(
+                  child: CategoryBreakdownCard(
                     categories: summary,
                     obscure: false,
                   ),

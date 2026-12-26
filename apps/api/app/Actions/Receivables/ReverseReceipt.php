@@ -99,6 +99,12 @@ class ReverseReceipt
                 'effective_date' => $original->received_on->toDateString(),
             ]);
             $installment->decrement('received_cents', $original->amount_cents);
+            if ($replacement === null) {
+                // Receita registrada já recebida não volta a ser uma conta em aberto.
+                $installment->agreement()->where('is_direct_income', true)->update([
+                    'cancelled_at' => now(), 'cancel_reason' => mb_substr('Estorno de receita recebida: '.$reason, 0, 500),
+                ]);
+            }
 
             ObligationChange::create([
                 'space_id' => $space->id,

@@ -56,9 +56,11 @@ class PayableItemAdapter implements FinancialItemView {
   };
 
   @override
-  Money? get pendingAmount => payable.status == PayableStatus.paid
-      ? payable.paid
-      : (payable.remaining ?? payable.amount ?? payable.estimatedAmount);
+  Money? get pendingAmount => switch (payable.status) {
+    PayableStatus.paid => payable.paid,
+    PayableStatus.cancelled => null,
+    _ => payable.remaining ?? payable.amount ?? payable.estimatedAmount,
+  };
 
   @override
   Money? get totalAmount => payable.amount ?? payable.estimatedAmount;

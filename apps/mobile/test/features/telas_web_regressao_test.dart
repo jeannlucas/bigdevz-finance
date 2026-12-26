@@ -2,6 +2,7 @@ import 'package:bigdevz_finance/bootstrap.dart';
 import 'package:bigdevz_finance/core/dates.dart';
 import 'package:bigdevz_finance/features/accounts/accounts_tab.dart';
 import 'package:bigdevz_finance/features/audit/audit_models.dart';
+import 'package:bigdevz_finance/features/statement/statement_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -135,11 +136,11 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Registrar despesa'), findsOneWidget);
+    expect(find.byType(StatementTab), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Visão Geral Financeira'), findsOneWidget);
+    expect(find.textContaining('Olá'), findsOneWidget);
   });
 
   testWidgets('AC-UI-022: filtros de A receber valem por parcela', (

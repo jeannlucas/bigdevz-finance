@@ -127,7 +127,7 @@ void main() {
       await tester.pumpWidget(buildTestWidget(space: space, repo: repo));
       await tester.pumpAndSettle();
 
-      expect(find.text('Conciliação Bancária OFX'), findsOneWidget);
+      expect(find.text('Conferir com o banco'), findsOneWidget);
       expect(find.text('Importação Manual de Extrato OFX'), findsOneWidget);
       expect(find.text('ITAÚ PRINCIPAL'), findsOneWidget);
 

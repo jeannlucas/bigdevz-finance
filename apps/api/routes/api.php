@@ -108,6 +108,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/agreements', [AgreementController::class, 'index']);
         Route::post('/agreements/recurrence-preview', [AgreementController::class, 'recurrencePreview']);
         Route::post('/agreements', [AgreementController::class, 'store']);
+        Route::post('/agreements/direct-income', [AgreementController::class, 'directIncome']);
         Route::get('/agreements/{agreement}', [AgreementController::class, 'show']);
         Route::patch('/agreements/{agreement}', [AgreementController::class, 'update']);
         Route::post('/agreements/{agreement}/cancel', [AgreementController::class, 'cancel']);

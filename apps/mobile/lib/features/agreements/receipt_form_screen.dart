@@ -9,6 +9,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/date_field.dart';
 import '../../ui/widgets.dart';
 import '../accounts/account.dart';
+import '../accounts/last_used_account.dart';
 import '../auth/auth_models.dart';
 import '../auth/session_controller.dart';
 import 'agreement.dart';
@@ -69,6 +70,21 @@ class _ReceiptFormScreenState extends State<ReceiptFormScreen> {
   List<Account> get _selectable =>
       widget.accounts.where((account) => !account.isArchived).toList();
   bool get _busy => _state == ReceiptAttemptState.sending;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final suggested = await LastUsedAccount.suggest(
+        context,
+        widget.space.id,
+        AccountUse.receipt,
+        _selectable,
+      );
+      if (mounted && _accountId == null) setState(() => _accountId = suggested);
+    });
+  }
 
   @override
   void dispose() {
@@ -147,6 +163,12 @@ class _ReceiptFormScreenState extends State<ReceiptFormScreen> {
     switch (outcome.state) {
       case ReceiptAttemptState.confirmed:
         session.dataChanged();
+        LastUsedAccount.remember(
+          context,
+          widget.space.id,
+          AccountUse.receipt,
+          outcome.attempt.accountId,
+        );
         Navigator.of(context).pop(outcome);
       case ReceiptAttemptState.rejected:
         setState(() {

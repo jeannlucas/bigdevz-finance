@@ -12,6 +12,7 @@ import '../../ui/installment_summary_card.dart';
 import '../../ui/theme.dart';
 import '../accounts/account.dart';
 import '../accounts/accounts_repository.dart';
+import '../accounts/last_used_account.dart';
 import '../auth/auth_models.dart';
 import '../auth/session_controller.dart';
 import '../categories/category_badge.dart';
@@ -129,6 +130,7 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
   final _amountController = TextEditingController();
   late DateTime _selectedDate;
   int? _selectedAccountId;
+  int? _suggestedAccountId;
 
   List<Installment> get _pendingInstallments =>
       _agreement?.installments
@@ -173,7 +175,7 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
       _isBatchMode = true;
       _selectedInstallment = null;
       _selectedDate = DateUtils.dateOnly(DateTime.now());
-      _selectedAccountId = null;
+      _selectedAccountId = _suggestedAccountId;
       _submitError = null;
       _success = false;
     });
@@ -213,11 +215,18 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
         ),
         context.read<AccountsRepository>().list(widget.space.id),
       ]);
+      final accounts = (results[1] as List<Account>)
+          .where((a) => !a.isArchived)
+          .toList();
+      if (!mounted) return;
+      final suggested = await LastUsedAccount.suggest(
+        context,
+        widget.space.id,
+        AccountUse.receipt,
+        accounts,
+      );
       if (mounted) {
         final agreement = results[0] as Agreement;
-        final accounts = (results[1] as List<Account>)
-            .where((a) => !a.isArchived)
-            .toList();
 
         Installment? preselected;
         if (widget.initialInstallmentId != null) {
@@ -229,6 +238,7 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
         setState(() {
           _agreement = agreement;
           _accounts = accounts;
+          _suggestedAccountId = suggested;
           _loading = false;
           if (preselected != null &&
               preselected.status != InstallmentStatus.paid &&
@@ -239,7 +249,7 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
                 ? ''
                 : preselected.remaining.plain;
             _selectedDate = DateUtils.dateOnly(DateTime.now());
-            _selectedAccountId = null;
+            _selectedAccountId = _suggestedAccountId;
             _submitError = null;
             _success = false;
           }
@@ -262,7 +272,7 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
           ? ''
           : installment.remaining.plain;
       _selectedDate = DateUtils.dateOnly(DateTime.now());
-      _selectedAccountId = null;
+      _selectedAccountId = _suggestedAccountId;
       _submitError = null;
       _success = false;
     });
@@ -470,7 +480,14 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
           setState(() {
             _submitting = false;
             _success = true;
+            _suggestedAccountId = account.id;
           });
+          LastUsedAccount.remember(
+            context,
+            widget.space.id,
+            AccountUse.receipt,
+            account.id,
+          );
           widget.onUpdated?.call();
           if (widget.initialInstallmentId != null) {
             await Future.delayed(const Duration(milliseconds: 700));
@@ -632,6 +649,12 @@ class _AgreementModalContentState extends State<_AgreementModalContent> {
     }
 
     if (mounted) {
+      LastUsedAccount.remember(
+        context,
+        widget.space.id,
+        AccountUse.receipt,
+        account.id,
+      );
       setState(() {
         _submitting = false;
         _success = true;

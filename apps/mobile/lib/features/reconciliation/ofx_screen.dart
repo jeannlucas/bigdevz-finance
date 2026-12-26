@@ -217,7 +217,7 @@ class _OfxScreenState extends State<OfxScreen> {
         : const Color(0xFF0F8A5F);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Conciliação Bancária OFX')),
+      appBar: AppBar(title: const Text('Conferir com o banco')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),

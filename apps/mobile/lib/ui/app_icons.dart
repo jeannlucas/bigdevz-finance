@@ -11,6 +11,14 @@ class AppIcons {
   static const List<List<dynamic>> receivables = HugeIcons.strokeRoundedCoins01;
   static const List<List<dynamic>> payables = HugeIcons.strokeRoundedInvoice01;
   static const List<List<dynamic>> accounts = HugeIcons.strokeRoundedBuilding03;
+  static const List<List<dynamic>> forecast =
+      HugeIcons.strokeRoundedChartLineData01;
+  static const List<List<dynamic>> reconcile =
+      HugeIcons.strokeRoundedTaskDone01;
+  static const List<List<dynamic>> moneyOut =
+      HugeIcons.strokeRoundedArrowUpRight01;
+  static const List<List<dynamic>> moneyIn =
+      HugeIcons.strokeRoundedArrowDownLeft01;
 
   // Ações e navegação comum
   static const List<List<dynamic>> add = HugeIcons.strokeRoundedAdd01;

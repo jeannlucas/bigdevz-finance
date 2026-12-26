@@ -98,14 +98,12 @@ void main() {
         accountId: 5,
         from: '2026-02-01',
         to: '2026-02-28',
-        direction: 'credit',
       );
 
       expect(requestedUri.path, '/spaces/2/statement');
       expect(requestedUri.queryParameters['account_id'], '5');
       expect(requestedUri.queryParameters['from'], '2026-02-01');
       expect(requestedUri.queryParameters['to'], '2026-02-28');
-      expect(requestedUri.queryParameters['direction'], 'credit');
       expect(entries.length, 1);
       expect(entries.first.id, 1);
       expect(entries.first.amount.cents, 25000);
