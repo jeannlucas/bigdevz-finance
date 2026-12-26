@@ -1,0 +1,53 @@
+{
+    "execution_metadata": {
+        "generated_at_utc": "2026-12-02T13:53:54Z",
+        "php_version": "8.3.36",
+        "bcmath_loaded": true
+    },
+    "baseline": {
+        "baseline_schema_version": "1.0.0",
+        "fixture_version": "1.0.0",
+        "account_metrics": {
+            "total": 4,
+            "active": 3,
+            "inactive": 1,
+            "balances_cents": {
+                "acc_pf_a": 255000,
+                "acc_pf_b": 80000,
+                "acc_pj_1": 430000,
+                "acc_pj_2": 0
+            },
+            "total_balance_cents": 765000
+        },
+        "movement_metrics": {
+            "total": 6,
+            "credits_cents": 330000,
+            "debits_cents": 215000
+        },
+        "payable_metrics": {
+            "total": 3,
+            "total_amount_cents": 225000,
+            "paid_cents": 150000
+        },
+        "receivable_metrics": {
+            "total": 1,
+            "total_amount_cents": 60000,
+            "received_cents": 30000
+        },
+        "transfer_metrics": {
+            "total": 1,
+            "cross_space": 1,
+            "total_transferred_cents": 50000
+        },
+        "reconciliation_metrics": {
+            "total": 2,
+            "ignored": 1
+        },
+        "financial_invariants": {
+            "balances_match_movements": true,
+            "no_float_used": true,
+            "transfer_zero_sum_impact": true
+        },
+        "canonical_sha256": "ae1affcd1c51a00572b6a50132f8ddb96c2bc4a05a94c42780c246ff9b7cb437"
+    }
+}

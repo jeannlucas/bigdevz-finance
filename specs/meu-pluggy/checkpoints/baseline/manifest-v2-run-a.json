@@ -1,0 +1,15 @@
+{
+    "baseline": {
+        "baseline_schema_version": "2.0.0-integrated",
+        "balances_cents": {
+            "acc_pf": 150000,
+            "acc_pj": 480000,
+            "total": 630000
+        },
+        "payable_paid_cents": 50000,
+        "installment_received_cents": 80000,
+        "movements_count": 4,
+        "reconciled_count": 0,
+        "canonical_sha256": "d40a8b4ee465ca400b313b2e7c51256f7ccef9bdc4b0805e4cedeec79f117a69"
+    }
+}

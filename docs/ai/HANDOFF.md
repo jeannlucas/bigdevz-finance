@@ -72,6 +72,16 @@ git status && git log -n 3 --oneline
 
 ---
 
+## Continuidade: redesenho e Meu Pluggy na `dev` local (2026-12-26)
+
+- **Estado:** `feature/inicio-e-listas` e `feature/meu-pluggy` integradas à `dev` local. Sem push; o envio à `dev` remota depende de Jeann.
+- **Conflitos:** Configurações ficou só com "Instituições Financeiras" e "Integrações". Previsão de saldo e Conferir com o banco (OFX) seguem no menu.
+- **OFX:** a branch do Pluggy desativava o atalho por descontinuação. A função segue ativa pelo menu; decidir se e quando desativar.
+- **Migrations novas:** `create_pluggy_byoc_tables`, `create_financial_institutions_table` e `add_is_direct_income_to_agreements`.
+- **Meu Pluggy:** desligado por padrão (`PLUGGY_ENABLED=false`), aprovado só para uso individual.
+
+---
+
 ## Continuidade: correções das telas web (2026-12-23)
 
 - **Estado:** integradas à `dev` pelo PR 35 (`3b56893`). Ainda não publicadas em produção (v2.3.0).
@@ -101,3 +111,12 @@ git status && git log -n 3 --oneline
 - **Correção encontrada no caminho:** cadastros cancelados entravam em avisos, "A receber" e contagem de vencidas.
 - **Central:** sem impacto administrativo; mudança interna de navegação e avisos.
 - **Próximas etapas:** 2, Dashboard (atalhos repetidos com o botão Lançar, "Precisa da sua atenção"); 3, Extrato, A pagar, A receber e Contas (transferência conta como entrada e saída nos totais do Extrato).
+
+---
+
+## Continuidade — CP-01.1.1 (adendo de 2026-12-02)
+
+- **Estado:** revisão independente entregue. Aguardando revisão e aprovação humana. Branch `dev`, HEAD `40627bb0ea0167ea665309b423fa16c15cd539c9`, sem etapa de staging ou commit.
+- **Evidência:** [parecer independente](../../specs/meu-pluggy/reviews/CP-01.1.1-CODEX-REPORT.md), com comandos e resultados. CP011-FIND-001 confirmado como P2 preexistente. Recomendação técnica de Gate GREEN para a extração.
+- **Próximo checkpoint:** [CP-01.1.2](../../specs/meu-pluggy/reviews/CP-01.1.2-HANDOFF.md), após autorização específica do proprietário.
+- **Decisão vigente:** [Alternativa C aprovada](../../specs/meu-pluggy/decisions.md). POC, Gate Operacional OFX, Homologação Individual e Gate Contratual para Convidados bloqueados.

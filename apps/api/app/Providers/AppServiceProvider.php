@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\Pluggy\LaravelPluggyHttpTransport;
+use App\Services\Pluggy\PluggyHttpTransportInterface;
+use App\Services\Pluggy\SyntheticPluggyHttpTransport;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,7 +16,16 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(
+            PluggyHttpTransportInterface::class,
+            function (): PluggyHttpTransportInterface {
+                if (! $this->app->isProduction() && (bool) config('pluggy.synthetic_transport', false)) {
+                    return new SyntheticPluggyHttpTransport;
+                }
+
+                return new LaravelPluggyHttpTransport;
+            },
+        );
     }
 
     public function boot(): void

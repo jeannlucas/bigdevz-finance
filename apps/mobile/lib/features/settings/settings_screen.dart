@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/dates.dart';
 import '../../ui/app_brand.dart';
@@ -10,6 +11,8 @@ import '../auth/session_controller.dart';
 import '../categories/categories_screen.dart';
 import '../members/space_members_screen.dart';
 import '../period/accounting_period_dialog.dart';
+import '../integrations/presentation/financial_institutions_screen.dart';
+import '../integrations/presentation/integrations_screen.dart';
 import 'preferences_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -115,6 +118,37 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
       if (hasTools) ...[
+        _SettingsSection(
+          title: 'Bancos e integrações',
+          subtitle: 'Instituições e conexões com serviços financeiros.',
+          icon: AppIcons.wallet,
+          tiles: [
+            _SettingsLink(
+              icon: Icons.account_balance_rounded,
+              title: 'Instituições Financeiras',
+              subtitle: 'Agrupe suas contas bancárias e cartões por banco.',
+              onTap: () => open(
+                FinancialInstitutionsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
+            ),
+            _SettingsLink(
+              icon: Icons.hub_rounded,
+              title: 'Integrações',
+              subtitle: 'Conecte suas contas bancárias, cartões e serviços financeiros.',
+              onTap: () => open(
+                IntegrationsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
+            ),
+          ],
+        ),
         _SettingsSection(
           title: 'Segurança e Governança',
           subtitle: 'Histórico e controles do espaço.',
