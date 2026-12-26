@@ -1,4 +1,5 @@
 import '../../core/api_client.dart';
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import 'payable.dart';
 
@@ -12,9 +13,13 @@ class PayablesRepository {
     int spaceId, {
     String status = 'all',
     int? categoryId,
+    DateTime? dueFrom,
+    DateTime? dueTo,
   }) async {
     final query = <String>['status=$status'];
     if (categoryId != null) query.add('category_id=$categoryId');
+    if (dueFrom != null) query.add('due_from=${toApiDate(dueFrom)}');
+    if (dueTo != null) query.add('due_to=${toApiDate(dueTo)}');
     return ((await _api.get(
               '/spaces/$spaceId/payables?${query.join('&')}',
             ))['data']

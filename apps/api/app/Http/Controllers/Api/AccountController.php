@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\Accounts\AdjustAccountOpening;
 use App\Actions\Accounts\ArchiveAccount;
+use App\Actions\Payables\GenerateObligations;
 use App\Actions\Receivables\IdempotentOperations;
 use App\Domain\Receivables\Money;
 use App\Http\Controllers\Api\Concerns\HandlesIdempotency;
@@ -17,6 +18,7 @@ use App\Rules\MoneyAmount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -171,6 +173,12 @@ class AccountController extends Controller
 
     private function withTotals($query)
     {
-        return $query->with('wiseCurrencies')->withSum('movements', 'amount_cents')->withMin('movements', 'effective_date');
+        $month = Carbon::parse(GenerateObligations::today());
+
+        return $query->with('wiseCurrencies')->withSum('movements', 'amount_cents')
+            ->withMin('movements', 'effective_date')->withMax('movements', 'effective_date')
+            ->withSum(['movements as month_change_cents' => fn ($movements) => $movements->whereBetween('effective_date', [
+                $month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString(),
+            ])], 'amount_cents');
     }
 }

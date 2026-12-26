@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/dates.dart';
-import '../../core/money.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_tokens.dart';
-import '../agreements/agreement_modal.dart';
+import '../../ui/side_panel.dart';
+import '../alerts/alert_row.dart';
 import '../alerts/alerts_repository.dart';
 import '../auth/session_controller.dart';
-import '../payables/payable_modal.dart';
 import '../settings/preferences_controller.dart';
 import '../summary/summary.dart';
 
@@ -18,32 +16,14 @@ Future<void> showNotificationsModal(
   SpaceSummary? summary,
   required void Function(int tab, {String? filter}) onNavigate,
 }) {
-  final themes = InheritedTheme.capture(
-    from: context,
-    to: Navigator.of(context, rootNavigator: true).context,
-  );
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
+  return showSidePanel<void>(
+    context,
     barrierLabel: 'Fechar notificações',
-    barrierColor: Colors.black54,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220),
-    pageBuilder: (_, _, _) => themes.wrap(
-      _NotificationsPanel(
-        initialSummary: summary,
-        onNavigate: onNavigate,
-        // As janelas de pagar e receber abrem sobre a tela, não sobre o painel.
-        hostContext: context,
-      ),
-    ),
-    transitionBuilder: (_, animation, _, child) => SlideTransition(
-      position: Tween(
-        begin: const Offset(1, 0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-      child: child,
+    builder: (_) => _NotificationsPanel(
+      initialSummary: summary,
+      onNavigate: onNavigate,
+      // As janelas de pagar e receber abrem sobre a tela, não sobre o painel.
+      hostContext: context,
     ),
   );
 }
@@ -186,44 +166,13 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
     final theme = Theme.of(context);
     final summary = _summary;
 
-    return Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: MediaQuery.sizeOf(context).width >= 640 ? 420 : double.infinity,
-        height: double.infinity,
-        child: Material(
-          color: theme.colorScheme.surface,
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Notificações e Vencimentos',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Fechar',
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(child: _buildBody(context, theme, summary)),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SidePanelHeader('Notificações e Vencimentos'),
+        const Divider(height: 1),
+        Expanded(child: _buildBody(context, theme, summary)),
+      ],
     );
   }
 
@@ -234,46 +183,21 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
       context,
       listen: false,
     )?.activeSpace;
-    final agreementId = alert.agreementId;
     Navigator.of(context).pop();
     if (space == null || !host.mounted) return;
-
-    if (!alert.isReceivable) {
-      showPayableModal(
-        host,
-        space: space,
-        payableId: alert.targetId,
-        initialPaying: !alert.isAwaitingAmount,
-      );
-    } else if (agreementId != null) {
-      showAgreementModal(
-        host,
-        space: space,
-        agreementId: agreementId,
-        initialInstallmentId: alert.targetId,
-      );
-    } else {
-      widget.onNavigate(2, filter: 'overdue');
-    }
+    openAlert(
+      host,
+      space: space,
+      alert: alert,
+      onFallback: () => widget.onNavigate(2, filter: 'overdue'),
+    );
   }
 
   Widget _buildAlerts(ThemeData theme) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // Diferença em dias de calendário, sem efeito de horário de verão.
-    int daysTo(AlertItem alert) {
-      final due = alert.dueDate == null ? today : parseApiDate(alert.dueDate!);
-      return DateTime.utc(
-        due.year,
-        due.month,
-        due.day,
-      ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-    }
-
     final groups = [
-      ('Atrasadas', _alerts.where((alert) => daysTo(alert) < 0)),
-      ('Hoje', _alerts.where((alert) => daysTo(alert) == 0)),
-      ('Próximas', _alerts.where((alert) => daysTo(alert) > 0)),
+      ('Atrasadas', _alerts.where((alert) => alert.daysToDue < 0)),
+      ('Hoje', _alerts.where((alert) => alert.daysToDue == 0)),
+      ('Próximas', _alerts.where((alert) => alert.daysToDue > 0)),
     ];
     final obscure =
         Provider.of<PreferencesController?>(context)?.obscureValues ?? false;
@@ -296,10 +220,9 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
               ),
             ),
             for (final alert in alerts)
-              _AlertRow(
+              AlertRow(
                 key: ValueKey(alert.key),
                 alert: alert,
-                days: daysTo(alert),
                 obscure: obscure,
                 onResolve: () => _resolve(alert),
                 onRead: alert.isRead ? null : () => _markAsRead(alert),
@@ -471,165 +394,6 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
             textAlign: TextAlign.center,
           ),
         ],
-      ),
-    );
-  }
-}
-
-extension on AlertItem {
-  bool get isReceivable => type.startsWith('installment');
-  bool get isAwaitingAmount => type == 'awaiting_amount';
-}
-
-/// Um aviso: o que é, para quando, quanto e o botão que resolve.
-class _AlertRow extends StatelessWidget {
-  const _AlertRow({
-    super.key,
-    required this.alert,
-    required this.days,
-    required this.obscure,
-    required this.onResolve,
-    required this.onRead,
-    required this.onDismiss,
-  });
-
-  final AlertItem alert;
-  final int days;
-  final bool obscure;
-  final VoidCallback onResolve;
-  final VoidCallback? onRead;
-  final VoidCallback onDismiss;
-
-  String get _when => switch (days) {
-    -1 => 'Venceu ontem',
-    < 0 => 'Venceu há ${-days} dias',
-    0 => 'Vence hoje',
-    1 => 'Vence amanhã',
-    _ => 'Vence em $days dias',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = days < 0
-        ? scheme.error
-        : days == 0
-        ? AppTokens.warning
-        : scheme.primary;
-    final Money? amount = alert.amount;
-    final detail = alert.isAwaitingAmount
-        ? '$_when, falta informar o valor'
-        : alert.isReceivable
-        ? 'A receber. $_when'
-        : _when;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: color.withValues(alpha: 0.12),
-              child: AppIcon(
-                alert.isReceivable ? AppIcons.moneyIn : AppIcons.moneyOut,
-                size: 16,
-                color: color,
-              ),
-            ),
-            const SizedBox(width: AppTokens.p12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            alert.name ?? alert.title,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: alert.isRead
-                                  ? FontWeight.w500
-                                  : FontWeight.w700,
-                              color: alert.isRead
-                                  ? scheme.onSurfaceVariant
-                                  : scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        if (amount != null && !alert.isAwaitingAmount) ...[
-                          const SizedBox(width: AppTokens.p8),
-                          Text(
-                            obscure ? r'R$ ••••••••' : amount.brl,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: days < 0 ? scheme.error : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.p4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton(
-                            onPressed: onResolve,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 36),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                            ),
-                            child: Text(
-                              alert.isAwaitingAmount
-                                  ? 'Informar valor'
-                                  : alert.isReceivable
-                                  ? 'Receber'
-                                  : 'Pagar',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (onRead != null)
-                        IconButton(
-                          tooltip: 'Marcar como lido',
-                          icon: const Icon(Icons.done_rounded, size: 18),
-                          onPressed: onRead,
-                        )
-                      else
-                        Text('Lido', style: theme.textTheme.labelSmall),
-                      IconButton(
-                        tooltip: 'Dispensar aviso',
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: onDismiss,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

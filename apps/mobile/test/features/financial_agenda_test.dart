@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bigdevz_finance/core/api_client.dart';
+import 'package:bigdevz_finance/core/dates.dart';
 import 'package:bigdevz_finance/features/accounts/accounts_repository.dart';
 import 'package:bigdevz_finance/features/agreements/agreement_item_adapter.dart';
 import 'package:bigdevz_finance/features/agreements/agreements_repository.dart';
@@ -204,7 +205,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // No Desktop, exibe linhas de tabela para as parcelas em grupos distintos
-        expect(find.byType(FinancialDesktopTableHeader), findsNWidgets(2));
+        expect(find.byType(FinancialDesktopTableHeader), findsOneWidget);
         expect(
           find.byType(
             FinancialDesktopTableRow<AgreementInstallmentItemAdapter>,
@@ -216,6 +217,131 @@ void main() {
         expect(find.widgetWithText(FilledButton, 'Receber'), findsNWidgets(2));
       },
     );
+
+    group('Resumo, lote e vencidas (AC-UI-037 a 039)', () {
+      String inDays(int days) {
+        final now = DateTime.now();
+        return toApiDate(DateTime(now.year, now.month, now.day + days));
+      }
+
+      Future<void> pumpPayables(WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        fakePayables.today = inDays(0);
+        await tester.pumpWidget(
+          wrapWidget(
+            child: const PayablesTab(space: pf),
+            client: ApiClient(
+              baseUrl: 'http://api.test/api',
+              client: fakePayables.client,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets(
+        'AC-UI-037: resumo soma o que falta, o pago e o total do período',
+        (tester) async {
+          fakePayables.payables.clear();
+          final partial = FakePayable(1, 'Aluguel', 100000)
+            ..dueDate = inDays(0)
+            ..payments.add(FakePayment(1, 7, 25000, inDays(0)));
+          final paid = FakePayable(2, 'Internet', 10000)
+            ..dueDate = inDays(0)
+            ..payments.add(FakePayment(2, 7, 10000, inDays(0)));
+          fakePayables.payables.addAll({1: partial, 2: paid});
+          fakePayables.payables[3] = FakePayable(3, 'Água', null)
+            ..dueDate = inDays(0);
+
+          await pumpPayables(tester);
+
+          Finder inSummary(String text) => find.descendant(
+            of: find.byKey(const ValueKey('agenda-summary')),
+            matching: find.text(text),
+          );
+          expect(inSummary(r'R$ 750,00'), findsOneWidget);
+          expect(inSummary(r'R$ 350,00'), findsOneWidget);
+          expect(inSummary(r'R$ 1.100,00'), findsOneWidget);
+          final bar = find.descendant(
+            of: find.byKey(const ValueKey('agenda-progress')),
+            matching: find.byType(ColoredBox),
+          );
+          expect(tester.getSize(bar.first).height, 8);
+
+          final request = fakePayables.requests.firstWhere(
+            (r) => r.url.queryParameters['status'] == 'paid',
+          );
+          final now = DateTime.now();
+          expect(
+            request.url.queryParameters['due_from'],
+            toApiDate(DateTime(now.year, now.month)),
+          );
+          expect(
+            request.url.queryParameters['due_to'],
+            toApiDate(DateTime(now.year, now.month + 1, 0)),
+          );
+        },
+      );
+
+      testWidgets(
+        'AC-UI-038: Selecionar todas marca só as contas que estão na tela',
+        (tester) async {
+          fakePayables.payables.clear();
+          fakePayables.payables[1] = FakePayable(1, 'Deste mês', 10000)
+            ..dueDate = inDays(0);
+          fakePayables.payables[2] = FakePayable(2, 'De outro mês', 99900)
+            ..dueDate = inDays(40);
+
+          await pumpPayables(tester);
+          expect(find.text('DE OUTRO MÊS'), findsNothing);
+          await tester.tap(find.text('Selecionar várias'));
+          await tester.pumpAndSettle();
+          expect(find.widgetWithText(FilledButton, 'Pagar'), findsNothing);
+          await tester.tap(find.text('Selecionar todas'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Pagar selecionadas (1)'), findsOneWidget);
+          expect(find.text('1 selecionada'), findsOneWidget);
+
+          // Fora da tela, a conta marcada deixa de contar.
+          await tester.tap(find.byTooltip('Próximo mês'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('Pagar selecionadas'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'AC-UI-039: avançar o mês não chama de vencida a conta que vence hoje',
+        (tester) async {
+          fakePayables.payables.clear();
+          fakePayables.payables[1] = FakePayable(1, 'Vence hoje', 10000)
+            ..dueDate = inDays(0);
+          await pumpPayables(tester);
+          await tester.tap(find.byTooltip('Próximo mês'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('fora deste período'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'AC-UI-039: vencida de outro mês é avisada e pode ser vista',
+        (tester) async {
+          fakePayables.payables.clear();
+          fakePayables.payables[1] = FakePayable(1, 'Esquecida', 10000)
+            ..dueDate = inDays(-40);
+          await pumpPayables(tester);
+          expect(
+            find.text('1 conta vencida fora deste período.'),
+            findsOneWidget,
+          );
+          await tester.tap(find.text('Ver vencidas'));
+          await tester.pumpAndSettle();
+          expect(find.text('ESQUECIDA'), findsOneWidget);
+        },
+      );
+    });
 
     testWidgets(
       'Mobile (< 840px): PayablesTab renderiza FinancialMobileCard compacto com leitura rápida e botão Pagar',
@@ -385,7 +511,10 @@ void main() {
 
         // Faz rolagem preguiçosa até o item #119
         for (int s = 0; s < 20; s++) {
-          await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -600),
+          );
           await tester.pumpAndSettle();
           if (find.text('OBRIGAÇÃO EXCLUSIVA #119').evaluate().isNotEmpty) {
             break;
@@ -555,58 +684,51 @@ void main() {
       },
     );
 
-    testWidgets(
-      'Filtros unificados: chips ativos removíveis e limpeza geral funcionam',
-      (tester) async {
-        tester.view.physicalSize = const Size(1200 * 3, 900 * 3);
-        tester.view.devicePixelRatio = 3;
-        addTearDown(tester.view.reset);
+    testWidgets('Filtros unificados: a busca filtra e pode ser limpa', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200 * 3, 900 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
 
-        fakePayables.payables.clear();
-        fakePayables.payables[1] = FakePayable(1, 'Internet Fibra', 10000)
-          ..dueDate = '2026-03-10';
+      fakePayables.payables.clear();
+      fakePayables.payables[1] = FakePayable(1, 'Internet Fibra', 10000)
+        ..dueDate = '2026-03-10';
 
-        final client = ApiClient(
-          baseUrl: 'http://api.test/api',
-          client: fakePayables.client,
-        );
+      final client = ApiClient(
+        baseUrl: 'http://api.test/api',
+        client: fakePayables.client,
+      );
 
-        await tester.pumpWidget(
-          wrapWidget(
-            child: const PayablesTab(
-              space: pf,
-              initialPeriod: FinancialPeriodSelection.all(),
-            ),
-            client: client,
-            size: const Size(1200, 900),
+      await tester.pumpWidget(
+        wrapWidget(
+          child: const PayablesTab(
+            space: pf,
+            initialPeriod: FinancialPeriodSelection.all(),
           ),
-        );
-        await tester.pumpAndSettle();
+          client: client,
+          size: const Size(1200, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        // Digita na busca
-        await tester.enterText(
-          find.widgetWithText(
-            TextField,
-            'Buscar por descrição ou favorecido...',
-          ),
-          'fibra',
-        );
-        await tester.pumpAndSettle();
+      // Digita na busca
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Buscar por descrição ou favorecido...'),
+        'fibra',
+      );
+      await tester.pumpAndSettle();
 
-        // Chip de busca ativa aparece
-        expect(find.text('Busca: "fibra"'), findsOneWidget);
+      expect(find.text('INTERNET FIBRA'), findsOneWidget);
 
-        // Remove o chip de busca clicando no delete
-        await tester.tap(find.byIcon(Icons.clear_rounded).first);
-        await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Limpar busca'));
+      await tester.pumpAndSettle();
 
-        // Busca foi limpa
-        expect(find.text('Busca: "fibra"'), findsNothing);
-      },
-    );
+      expect(find.text('fibra'), findsNothing);
+    });
 
     testWidgets(
-      'Filtro de categoria em PayablesTab: filtra itens de verdade e restaura ao remover o chip',
+      'Filtro de categoria em PayablesTab: filtra itens de verdade e restaura ao limpar os filtros',
       (tester) async {
         tester.view.physicalSize = const Size(1200 * 3, 900 * 3);
         tester.view.devicePixelRatio = 3;
@@ -734,27 +856,21 @@ void main() {
         expect(find.text('SERVIDOR CLOUD AWS'), findsOneWidget);
         expect(find.text('MERCADO E LANCHES'), findsNothing);
 
-        // O chip "Categoria filtrada" está presente
-        final catChip = find.widgetWithText(InputChip, 'Categoria filtrada');
-        expect(catChip, findsOneWidget);
-
-        // 4. Remover o chip de categoria
-        final rawChip = tester.widget<InputChip>(catChip);
-        rawChip.onDeleted?.call();
+        // 4. Limpa os filtros
+        await tester.tap(find.text('Limpar filtros'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Todas'));
         await tester.pumpAndSettle();
 
         // 5. Confirmar que todos os itens voltam a aparecer
         expect(find.text('SERVIDOR CLOUD AWS'), findsOneWidget);
         expect(find.text('MERCADO E LANCHES'), findsOneWidget);
-        expect(
-          find.widgetWithText(InputChip, 'Categoria filtrada'),
-          findsNothing,
-        );
+        expect(find.widgetWithText(FilterChip, 'Categoria'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Filtro de categoria em AgreementsTab: filtra parcelas de verdade e restaura ao remover o chip',
+      'Filtro de categoria em AgreementsTab: filtra parcelas de verdade e restaura ao limpar os filtros',
       (tester) async {
         tester.view.physicalSize = const Size(1200 * 3, 900 * 3);
         tester.view.devicePixelRatio = 3;
@@ -904,22 +1020,16 @@ void main() {
         expect(find.text('PROJETO CONSULTORIA TI'), findsOneWidget);
         expect(find.text('VENDA DE EQUIPAMENTO'), findsNothing);
 
-        // O chip "Categoria filtrada" está presente
-        final catChip = find.widgetWithText(InputChip, 'Categoria filtrada');
-        expect(catChip, findsOneWidget);
-
-        // 4. Remover o chip de categoria
-        final rawChip = tester.widget<InputChip>(catChip);
-        rawChip.onDeleted?.call();
+        // 4. Limpa os filtros
+        await tester.tap(find.text('Limpar filtros'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Todas'));
         await tester.pumpAndSettle();
 
         // 5. Confirmar que todos os lançamentos voltam a aparecer
         expect(find.text('PROJETO CONSULTORIA TI'), findsOneWidget);
         expect(find.text('VENDA DE EQUIPAMENTO'), findsOneWidget);
-        expect(
-          find.widgetWithText(InputChip, 'Categoria filtrada'),
-          findsNothing,
-        );
+        expect(find.widgetWithText(FilterChip, 'Categoria'), findsOneWidget);
       },
     );
   });

@@ -124,7 +124,7 @@ Map<FinancialDueDateGroup, FinancialGroupSummary<T>> groupFinancialItems<
     final groupItems = buckets[group]!;
     int totalCents = 0;
     for (final it in groupItems) {
-      if (it.pendingAmount != null) {
+      if (!it.isAwaitingAmount && it.pendingAmount != null) {
         totalCents += it.pendingAmount!.cents;
       }
     }

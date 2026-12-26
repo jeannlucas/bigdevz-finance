@@ -7,6 +7,18 @@
 
 ---
 
+
+## Etapas 2 e 3 do redesenho: Início e listas (2026-12-23)
+
+- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/inicio-e-listas`, a partir de `69ffb62`. Sem commit; commit, push e PR exigem autorização própria.
+- **Telas:** Início, Extrato, Contas, A pagar e A receber redesenhados. A pagar e A receber usam a base única `lib/ui/financial/financial_agenda_page.dart`.
+- **API:** previsão diária, resultado mensal e categorias do mês no resumo (`SpaceOverview`); `due_from`/`due_to` nas listas. Sem migração.
+- **Defeitos corrigidos:** "Selecionar todas" marcava contas fora da tela; o aviso de vencidas contava contas ainda não vencidas ao avançar o mês.
+- **Critérios:** AC-FIN-042 a 045 e AC-UI-030 a 040; AC-UI-009, 013 e 014 atualizados.
+- **Validação:** 443 testes do app, 262 da API, 15 de domínio, analyze, Pint, formatação e testes de infraestrutura, executados por partes. Telas conferidas no navegador em computador, celular e tema escuro.
+- **Bigdevz Central:** sem impacto; mudança interna de interface e leitura.
+- **Pendências:** `make check` em execução única antes de qualquer push; `integration_test/` teve textos atualizados, mas não foi executado (exige dispositivo). Publicar a API antes do web: o Início novo depende dos campos novos do resumo.
+
 ## 1. O que foi feito nesta sessão
 - **Consulta Assistida de Cotação de Mercado na Carteira Wise (`AC-WISE-010` / `PEND-014`):**
   - **Backend (Laravel):**
@@ -83,7 +95,7 @@ git status && git log -n 3 --oneline
 
 ## Continuidade: menu novo, etapa 1 do redesenho (2026-12-23)
 
-- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/menu-lateral`, a partir de `59e2758`. Sem commit; commit, push e PR exigem autorização própria.
+- **Estado:** implementado no worktree `.worktrees/fix-telas-web`, branch `feature/menu-lateral`, a partir de `59e2758`. Commit local `69ffb62`; push e PR exigem autorização própria.
 - **Escopo:** AC-FIN-041 e AC-UI-025 a AC-UI-029; AC-UI-016 e AC-UI-020 atualizados.
 - **Decisões:** nomes simples (Início, Previsão de saldo, Conferir com o banco); menu estreito mantém o nome sob o ícone; Categorias segue em Configurações.
 - **Correção encontrada no caminho:** cadastros cancelados entravam em avisos, "A receber" e contagem de vencidas.

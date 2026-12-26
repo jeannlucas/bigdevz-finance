@@ -91,4 +91,22 @@ class AccountMovement extends Model
     {
         return $this->amount_cents < 0;
     }
+
+    /**
+     * Lado em que a movimentação conta: `internal` só muda de lugar dentro do
+     * espaço. O estorno fica no lado do lançamento original e abate o valor.
+     * Regra repetida em SQL em SpaceOverview.
+     */
+    public function flow(): string
+    {
+        $transfer = $this->transfer ?? $this->transferReversal?->transfer;
+
+        return match (true) {
+            $this->wise_conversion_id !== null, $transfer !== null && ! $transfer->isCrossSpace() => 'internal',
+            $this->receipt_id !== null, $this->receipt_reversal_id !== null => 'in',
+            $this->payment_id !== null, $this->payment_reversal_id !== null => 'out',
+            $this->transfer_reversal_id !== null => $this->amount_cents > 0 ? 'out' : 'in',
+            default => $this->amount_cents < 0 ? 'out' : 'in',
+        };
+    }
 }

@@ -18,9 +18,13 @@ class LoadView<T> extends StatefulWidget {
     this.isEmpty,
     this.empty,
     this.emptyWithData,
+    this.loading,
   });
 
   final Future<T> Function() load;
+
+  /// Primeiro carregamento no formato da tela; sem ele, indicador central.
+  final Widget? loading;
   final Widget Function(
     BuildContext context,
     T data,
@@ -94,7 +98,8 @@ class _LoadViewState<T> extends State<LoadView<T>> {
       );
     }
     if (data == null) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+      return widget.loading ??
+          const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
     }
     final isDataEmpty = widget.isEmpty?.call(data) == true;
     final Widget content;

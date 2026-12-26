@@ -1,5 +1,6 @@
 import 'package:bigdevz_finance/bootstrap.dart';
 import 'package:bigdevz_finance/core/dates.dart';
+import 'package:bigdevz_finance/features/alerts/alert_row.dart';
 import 'package:bigdevz_finance/features/auth/session_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,13 +176,20 @@ void main() {
         await launch(tester, width);
         await tap(tester, find.byTooltip('3 notificação(ões)'));
 
+        // O Início, atrás do painel, mostra os mesmos avisos.
+        Finder inPanel(String text) => find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) => widget is AlertRow && widget.onDismiss != null,
+          ),
+          matching: find.text(text),
+        );
         expect(find.text('Atrasadas (1)'), findsOneWidget);
         expect(find.text('Hoje (1)'), findsOneWidget);
         expect(find.text('Próximas (1)'), findsOneWidget);
-        expect(find.text('Venceu há 3 dias'), findsOneWidget);
-        expect(find.text('Vence hoje'), findsOneWidget);
-        expect(find.text('Informar valor'), findsOneWidget);
-        expect(find.text(r'R$ 189,90'), findsNWidgets(2));
+        expect(inPanel('Venceu há 3 dias'), findsOneWidget);
+        expect(inPanel('Vence hoje'), findsOneWidget);
+        expect(inPanel('Informar valor'), findsOneWidget);
+        expect(inPanel(r'R$ 189,90'), findsNWidgets(2));
 
         await tap(tester, find.text('Pagar').hitTestable().first);
         expect(find.text('Notificações e Vencimentos'), findsNothing);
@@ -202,7 +210,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('user_menu')));
     await tap(tester, find.text('Ocultar valores'));
     await tap(tester, find.byTooltip('3 notificação(ões)'));
-    expect(find.text('FINANCIAMENTO'), findsOneWidget);
+    expect(find.text('FINANCIAMENTO'), findsWidgets);
     expect(find.textContaining('189'), findsNothing);
   });
 

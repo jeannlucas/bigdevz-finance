@@ -11,7 +11,7 @@ import '../app_tokens.dart';
 import '../widgets.dart';
 import 'financial_item_view.dart';
 
-/// Card compacto para exibição em dispositivos móveis (< 840px).
+/// Conta no celular: descrição e prazo à esquerda, valor e ação à direita.
 class FinancialMobileCard<T extends FinancialItemView> extends StatelessWidget {
   const FinancialMobileCard({
     super.key,
@@ -37,265 +37,168 @@ class FinancialMobileCard<T extends FinancialItemView> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final obscure =
         context.watch<PreferencesController?>()?.obscureValues ?? false;
     final isSelectable = isSelectionActive && item.isEligibleForBatch;
+    final late = item.isOverdue && !item.isSettled;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final due = parseApiDate(item.dueDate);
+    final total = item.totalAmount;
+    final paid = item.paidAmount;
+    final showsAction =
+        quickActionLabel != null &&
+        !isSelectionActive &&
+        canQuickAction &&
+        onQuickAction != null;
+
+    final title = Text(
+      toFinancialUpper(item.title),
+      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+    final value = item.isAwaitingAmount
+        ? Text(
+            'A informar',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppTokens.warning,
+            ),
+          )
+        : MoneyText(
+            item.pendingAmount ?? total ?? const Money(0),
+            obscure: obscure,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          );
+    final deadline = Text(
+      item.isSettled
+          ? 'Vencimento ${formatDateBr(item.dueDate)}'
+          : daysFromToday(due) <= 30
+          ? '${dueLabel(due)} · ${formatDayMonth(item.dueDate)}'
+          : 'Vence em ${formatDateBr(item.dueDate)}',
+      style: muted?.copyWith(
+        color: late ? scheme.error : null,
+        fontWeight: late ? FontWeight.w600 : null,
+      ),
+    );
+    final details = Wrap(
+      spacing: AppTokens.p8,
+      runSpacing: AppTokens.p4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (item.counterparty case final name? when name.trim().isNotEmpty)
+          Text(toFinancialUpper(name), style: muted),
+        Text(item.kindLabel, style: muted),
+        if (item.category case final Category category)
+          CategoryBadge(category: category, compact: true),
+        // O estado comum não precisa de selo: só exceções e encerradas.
+        if (item.isSettled ||
+            (item.statusTone != StatusTone.neutral && !item.isAwaitingAmount))
+          StatusChip(label: item.statusLabel, tone: item.statusTone),
+      ],
+    );
+    final partial = item.isPartial && paid != null && total != null
+        ? Text(
+            obscure ? 'Pago em parte' : 'Pago ${paid.brl} de ${total.brl}',
+            style: muted,
+          )
+        : null;
+    final action = showsAction
+        ? FilledButton.tonal(
+            onPressed: onQuickAction,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(80, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: Text(quickActionLabel!),
+          )
+        : null;
 
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: isSelected
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTokens.r16),
-              side: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+              side: BorderSide(color: scheme.primary, width: 1.5),
             )
           : null,
       child: InkWell(
         onTap: isSelectionActive
             ? (isSelectable ? onToggleSelect : null)
             : onTap,
-        borderRadius: BorderRadius.circular(AppTokens.r16),
         child: Padding(
-          padding: const EdgeInsets.all(AppTokens.p12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Checkbox de seleção em lote
               if (isSelectionActive) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 8, top: 2),
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Checkbox(
-                      value: isSelected,
-                      onChanged: isSelectable
-                          ? (_) => onToggleSelect?.call()
-                          : null,
-                      visualDensity: VisualDensity.compact,
-                    ),
+                SizedBox.square(
+                  dimension: 24,
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: isSelectable
+                        ? (_) => onToggleSelect?.call()
+                        : null,
+                    visualDensity: VisualDensity.compact,
                   ),
                 ),
+                const SizedBox(width: AppTokens.p12),
               ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Linha Superior: Descrição e Status
-                    Row(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Letra ampliada: empilha para nada ser cortado.
+                    final stacked =
+                        constraints.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(230);
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: AppTokens.p4,
+                        children: [
+                          title,
+                          deadline,
+                          details,
+                          ?partial,
+                          Align(alignment: Alignment.centerRight, child: value),
+                          if (action != null)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: action,
+                            ),
+                        ],
+                      );
+                    }
+                    return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            toFinancialUpper(item.title),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: AppTokens.p4,
+                            children: [title, deadline, details, ?partial],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        StatusChip(
-                          label: item.statusLabel,
-                          tone: item.statusTone,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-
-                    // Linha Intermediária: Favorecido, Tipo, Categoria
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (item.counterparty != null &&
-                            item.counterparty!.trim().isNotEmpty)
-                          Text(
-                            toFinancialUpper(item.counterparty!),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        Text(
-                          item.kindLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.8),
-                            fontSize: 11,
-                          ),
-                        ),
-                        if (item.category != null && item.category is Category)
-                          CategoryBadge(
-                            category: item.category as Category,
-                            compact: true,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Linha Inferior: Vencimento e Valor/Ação com quebra fluida (Reflow acessível)
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.end,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Text(
-                          item.isOverdue && !item.isSettled
-                              ? 'Venceu em ${formatDateBr(item.dueDate)}'
-                              : 'Vence em ${formatDateBr(item.dueDate)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: item.isOverdue && !item.isSettled
-                                ? AppTokens.expense
-                                : theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                          ),
-                        ),
+                        const SizedBox(width: AppTokens.p12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (item.isAwaitingAmount)
-                              Text(
-                                'A informar',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTokens.warning,
-                                  fontSize: 15,
-                                ),
-                              )
-                            else ...[
-                              if (item.amountLabel != null)
-                                Text(
-                                  item.amountLabel!,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: item.isOverdue && !item.isSettled
-                                        ? AppTokens.expense
-                                        : theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              MoneyText(
-                                item.pendingAmount ??
-                                    item.totalAmount ??
-                                    const Money(0),
-                                obscure: obscure,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: item.isOverdue && !item.isSettled
-                                      ? AppTokens.expense
-                                      : null,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              if (item.isPartial &&
-                                  item.paidAmount != null &&
-                                  item.paidAmount!.cents > 0) ...[
-                                if (item.counterparty != null ||
-                                    (item.amountLabel != null &&
-                                        item.amountLabel!.contains(
-                                          'pagar',
-                                        ))) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Pago líquido',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                  MoneyText(
-                                    item.paidAmount!,
-                                    obscure: obscure,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTokens.income,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ] else ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Recebido: ${obscure ? '••••••' : item.paidAmount!.brl}',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppTokens.income,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ] else if (!item.isSettled &&
-                                  item.totalAmount != null &&
-                                  item.pendingAmount != null &&
-                                  (item.counterparty != null ||
-                                      (item.amountLabel != null &&
-                                          item.amountLabel!.contains(
-                                            'pagar',
-                                          )))) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Valor total',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                                MoneyText(
-                                  item.totalAmount!,
-                                  obscure: obscure,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ],
-                            if (quickActionLabel != null &&
-                                !isSelectionActive) ...[
-                              const SizedBox(height: 6),
-                              canQuickAction && onQuickAction != null
-                                  ? FilledButton.tonal(
-                                      onPressed: onQuickAction,
-                                      style: FilledButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        minimumSize: const Size(64, 30),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      child: Text(quickActionLabel!),
-                                    )
-                                  : OutlinedButton(
-                                      onPressed: null,
-                                      style: OutlinedButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        minimumSize: const Size(64, 30),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      child: Text(quickActionLabel!),
-                                    ),
-                            ],
-                          ],
+                          spacing: AppTokens.p8,
+                          children: [value, ?action],
                         ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             ],

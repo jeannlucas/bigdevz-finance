@@ -32,6 +32,8 @@ class AgreementController extends Controller
         $data = $request->validate([
             'status' => ['nullable', Rule::in(self::STATUSES)],
             'category_id' => ['nullable', 'integer'],
+            'due_from' => ['nullable', 'date_format:Y-m-d'],
+            'due_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:due_from'],
         ]);
         $status = $data['status'] ?? 'open';
 
@@ -44,6 +46,11 @@ class AgreementController extends Controller
 
         if (! empty($data['category_id'])) {
             $query->where('category_id', $data['category_id']);
+        }
+        if (! empty($data['due_from']) || ! empty($data['due_to'])) {
+            $query->whereHas('installments', fn ($q) => $q
+                ->when($data['due_from'] ?? null, fn ($sub, $from) => $sub->where('due_date', '>=', $from))
+                ->when($data['due_to'] ?? null, fn ($sub, $to) => $sub->where('due_date', '<=', $to)));
         }
 
         match ($status) {

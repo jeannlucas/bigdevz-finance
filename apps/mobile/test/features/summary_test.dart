@@ -5,6 +5,7 @@ import 'package:bigdevz_finance/core/money.dart';
 import 'package:bigdevz_finance/features/auth/auth_models.dart';
 import 'package:bigdevz_finance/features/auth/auth_repository.dart';
 import 'package:bigdevz_finance/features/auth/session_controller.dart';
+import 'package:bigdevz_finance/features/home/side_menu.dart';
 import 'package:bigdevz_finance/features/summary/summary.dart';
 import 'package:bigdevz_finance/features/summary/summary_tab.dart';
 import 'package:bigdevz_finance/ui/theme.dart';
@@ -155,7 +156,7 @@ void main() {
       overdueCount: 1,
       dueNext30DaysTotal: Money(10000), // R$ 100,00
       paidTotal: Money(4000), // R$ 40,00
-      awaitingAmountCount: 0,
+      awaitingAmountCount: 2,
     ),
   );
 
@@ -244,9 +245,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Identificação PF
-      expect(find.text('Visão Geral Financeira'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
-      expect(find.text('PF'), findsOneWidget);
+      expect(find.text('Olá, Demo'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
 
       // Saldo disponível exclusivo de PF (R$ 1.250,00)
       expect(find.text(r'R$ 1.250,00'), findsOneWidget);
@@ -256,23 +256,23 @@ void main() {
       ); // Prova de ausência de dados PJ
 
       await tester.scrollUntilVisible(
-        find.text('A receber (previsto)'),
+        find.text('A receber'),
         140,
         scrollable: find.byType(Scrollable).first,
       );
       // Métricas exclusivas de PF no topo
       expect(find.text(r'R$ 300,00'), findsOneWidget); // A receber
-      expect(find.text(r'R$ 50,00'), findsWidgets); // Já recebido e vencidos
+      expect(find.text(r'R$ 50,00'), findsWidgets); // Vencidas
       await tester.scrollUntilVisible(
-        find.text('1 parcela vencida a receber'),
+        find.text('1 parcela'),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('1 parcela vencida a receber'), findsOneWidget);
+      expect(find.text('1 parcela'), findsOneWidget);
 
       // Contas a pagar exclusivas de PF
       await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
+        find.text('A pagar'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -307,9 +307,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Identificação PJ
-      expect(find.text('Visão Geral Financeira'), findsOneWidget);
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
-      expect(find.text('PJ'), findsOneWidget);
+      expect(find.text('Olá, Demo'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
 
       // Saldo disponível exclusivo de PJ (R$ 9.800,00)
       expect(find.text(r'R$ 9.800,00'), findsOneWidget);
@@ -319,23 +318,23 @@ void main() {
       ); // Prova de ausência de dados PF
 
       await tester.scrollUntilVisible(
-        find.text('A receber (previsto)'),
+        find.text('A receber'),
         140,
         scrollable: find.byType(Scrollable).first,
       );
       // Métricas exclusivas de PJ no topo
       expect(find.text(r'R$ 2.400,00'), findsOneWidget); // A receber
-      expect(find.text(r'R$ 800,00'), findsWidgets); // Já recebido e a vencer
+      expect(find.text(r'R$ 800,00'), findsWidgets); // A vencer
       await tester.scrollUntilVisible(
-        find.text('4 parcelas vencidas a receber'),
+        find.text('4 parcelas'),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('4 parcelas vencidas a receber'), findsOneWidget);
+      expect(find.text('4 parcelas'), findsOneWidget);
 
       // Contas a pagar exclusivas de PJ
       await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
+        find.text('A pagar'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -396,7 +395,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Estado inicial: PF
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
       expect(find.text(r'R$ 1.250,00'), findsOneWidget);
       expect(find.text(r'R$ 9.800,00'), findsNothing);
 
@@ -404,7 +403,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('btn-switch-pj')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
       expect(find.text(r'R$ 9.800,00'), findsOneWidget);
       expect(
         find.text(r'R$ 1.250,00'),
@@ -415,7 +414,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('btn-switch-pf')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
       expect(find.text(r'R$ 1.250,00'), findsOneWidget);
       expect(find.text(r'R$ 9.800,00'), findsNothing);
 
@@ -474,7 +473,7 @@ void main() {
       );
       // PF dispara load(1), completer ainda não completou: tela em loading
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.bySemanticsLabel('Carregando'), findsOneWidget);
 
       // Usuário altera imediatamente para PJ antes de PF responder
       await tester.tap(find.byKey(const ValueKey('btn-switch-pj')));
@@ -485,7 +484,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // A tela agora exibe os dados de PJ
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
       expect(find.text(r'R$ 9.800,00'), findsOneWidget);
 
       // Agora a resposta atrasada de PF chega (fora de ordem)
@@ -493,7 +492,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // O Dashboard continua rigorosamente com os dados de PJ (descartou a resposta obsoleta de PF)
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
       expect(find.text(r'R$ 9.800,00'), findsOneWidget);
       expect(find.text(r'R$ 1.250,00'), findsNothing);
     },
@@ -531,8 +530,7 @@ void main() {
       // Confirma que saldo e métricas estão mascarados no topo
       expect(find.text(r'R$ 1.250,00'), findsNothing);
       expect(find.text(r'R$ 100,00'), findsNothing);
-      expect(find.text(r'R$ ••••••••'), findsOneWidget); // Saldo
-      expect(find.text(r'R$ ••••'), findsWidgets); // Métricas de recebimento
+      expect(find.text(r'R$ ••••••••'), findsWidgets);
 
       // 3. Clica para revelar novamente no topo
       await tester.tap(find.byTooltip('Mostrar saldo'));
@@ -548,13 +546,13 @@ void main() {
       await tester.pump();
 
       await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
+        find.text('A pagar'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(r'R$ 150,00'), findsNothing);
       expect(find.text(r'R$ 50,00'), findsNothing);
-      expect(find.text(r'R$ ••••'), findsWidgets);
+      expect(find.text(r'R$ ••••••••'), findsWidgets);
     },
   );
 
@@ -592,7 +590,7 @@ void main() {
       // Recuperação concluída com sucesso
       expect(repo.loadAttempts, 2);
       expect(find.text('Não foi possível carregar os dados.'), findsNothing);
-      expect(find.text('Visão Geral Financeira'), findsOneWidget);
+      expect(find.text('Olá, Demo'), findsOneWidget);
       expect(find.text(r'R$ 1.250,00'), findsOneWidget);
     },
   );
@@ -666,14 +664,14 @@ void main() {
 
       // Rola de forma determinística até o card garantindo que seja construído sob fonte ampliada
       await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
+        find.text('A pagar'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
 
       // Nenhuma exceção de overflow visual disparada
       expect(tester.takeException(), isNull);
-      expect(find.text('Contas a Pagar e Faturas'), findsOneWidget);
+      expect(find.text('A pagar'), findsOneWidget);
     },
   );
 
@@ -706,13 +704,13 @@ void main() {
 
       // Rola de forma determinística até o final garantindo que o card seja construído
       await tester.scrollUntilVisible(
-        find.text('Carteira de Contas'),
+        find.text('Onde está seu dinheiro'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Carteira de Contas'), findsOneWidget);
+      expect(find.text('Onde está seu dinheiro'), findsOneWidget);
     },
   );
 
@@ -743,55 +741,43 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final (label, filter) in [
-        ('Vencidos', 'overdue'),
-        ('Próximos 30 dias', 'next_30_days'),
-        ('Valores a informar', 'awaiting_amount'),
-      ]) {
-        final shortcut = find.widgetWithText(InkWell, label).first;
-        await tester.ensureVisible(shortcut);
-        await tester.tap(shortcut);
-        expect(openedTab, 2);
-        expect(appliedFilter, filter);
+      Future<void> open(String card, String label) async {
+        final target = find.descendant(
+          of: find.byKey(ValueKey(card)),
+          matching: find.text(label),
+        );
+        await tester.scrollUntilVisible(
+          target,
+          140,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
       }
 
-      // Cartão de Acesso à Carteira de Contas
-      await tester.scrollUntilVisible(
-        find.text('Carteira de Contas'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Carteira de Contas'));
-      expect(openedTab, 3);
-
-      await tester.scrollUntilVisible(
-        find.text('A receber (previsto)'),
-        140,
-        scrollable: find.byType(Scrollable).first,
-      );
-      // 4. Métrica 'A receber (previsto)' com filtro 'open'
-      await tester.tap(find.text('A receber (previsto)'));
-      expect(openedTab, 1);
-      expect(appliedFilter, 'open');
-
-      // 5. Métrica 'Já recebido' com filtro 'all'
-      await tester.tap(find.text('Já recebido'));
-      expect(openedTab, 1);
-      expect(appliedFilter, 'all');
-
-      // 6. Alerta de parcelas vencidas com filtro 'overdue'
-      await tester.tap(find.text('1 parcela vencida a receber'));
-      expect(openedTab, 1);
-      expect(appliedFilter, 'overdue');
-
-      // 7. Cartão de Obrigações e Faturas
-      await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Contas a Pagar e Faturas'));
-      expect(openedTab, 2);
+      for (final (card, label, tab, filter) in [
+        ('summary-payables', 'Ver lista', HomeTab.payables, 'open'),
+        ('summary-payables', '1 vencida', HomeTab.payables, 'overdue'),
+        (
+          'summary-payables',
+          'Próximos 30 dias',
+          HomeTab.payables,
+          'next_30_days',
+        ),
+        (
+          'summary-payables',
+          'Valor a informar',
+          HomeTab.payables,
+          'awaiting_amount',
+        ),
+        ('summary-receivables', 'Ver lista', HomeTab.receivables, 'open'),
+        ('summary-receivables', 'Vencidas', HomeTab.receivables, 'overdue'),
+        ('summary-accounts', 'Ver contas', HomeTab.accounts, null),
+      ]) {
+        await open(card, label);
+        expect((openedTab, appliedFilter), (tab, filter), reason: label);
+      }
     },
   );
 
@@ -820,7 +806,7 @@ void main() {
       expect(find.text(r'R$ 1.250,00'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Contas a Pagar e Faturas'),
+        find.text('A pagar'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -829,12 +815,7 @@ void main() {
       expect(find.text(r'R$ 150,00'), findsOneWidget);
 
       // Ressalva contábil mandatória explícita
-      expect(
-        find.text(
-          'Contas a pagar não alteram o saldo disponível; somente pagamentos efetivados.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('em aberto, não altera o saldo'), findsWidgets);
     },
   );
 }

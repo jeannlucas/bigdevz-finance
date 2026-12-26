@@ -181,19 +181,8 @@ class _HomeShellState extends State<HomeShell> {
       child: switch (tab) {
         0 => SummaryTab(
           space: space,
-          onOpenTab: (tab, {filter}) => setState(() {
-            _goTo(switch (tab) {
-              1 => 2, // A receber
-              2 => 3, // A pagar
-              3 => 4, // Contas
-              _ => tab,
-            });
-            if (tab == 1) {
-              _agreementsFilter = filter ?? 'open';
-            } else if (tab == 2) {
-              _payablesFilter = filter ?? 'open';
-            }
-          }),
+          onOpenTab: _handleNavigation,
+          onOpenNotifications: () => _openNotifications(context),
         ),
         1 => StatementTab(
           key: ValueKey('statement-tab-${space.id}'),

@@ -106,14 +106,18 @@ void main() {
       .where((r) => r.method == 'POST' && r.url.path == '/api$path')
       .toList();
 
-  const income = ValueKey('summary_direct_income_button');
+  Future<void> openIncome(WidgetTester tester) async {
+    await tap(tester, find.byKey(const ValueKey('launch_button')));
+    await tap(tester, find.text('Já recebi').last);
+    await tester.pumpAndSettle();
+  }
 
   for (final width in [520.0, 1440.0]) {
     testWidgets(
       'AC-FIN-039 e AC-UI-023: receita recebida em uma janela, com Enter, e conta lembrada em ${width.toInt()}px',
       (tester) async {
         await launch(tester, width: width);
-        await tap(tester, find.byKey(income));
+        await openIncome(tester);
         expect(find.text('Registrar Receita Recebida'), findsOneWidget);
         // Sem histórico, a conta é escolha explícita.
         expect(find.text('Selecione uma conta'), findsOneWidget);
@@ -132,7 +136,7 @@ void main() {
         expect(request.headers['Idempotency-Key'], isNotEmpty);
         expect(find.text('Registrar Receita Recebida'), findsNothing);
 
-        await tap(tester, find.byKey(income));
+        await openIncome(tester);
         expect(find.text('Selecione uma conta'), findsNothing);
         expect(
           find.descendant(
@@ -151,7 +155,7 @@ void main() {
       backend.overrides['POST /spaces/1/agreements/direct-income'] = (_) =>
           throw http.ClientException('rede');
       await launch(tester);
-      await tap(tester, find.byKey(income));
+      await openIncome(tester);
       await tap(tester, find.text('Selecione uma conta'));
       await tester.tap(find.text('NUBANK').last);
       await tester.pumpAndSettle();

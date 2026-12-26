@@ -62,7 +62,7 @@ void main() {
       // Valida espaço inicial PF
       expect(find.text('Saldo disponível'), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
 
       // Valida que o tema aplicado é o de PF
       final themeContext = tester.element(find.text('Saldo disponível'));
@@ -82,7 +82,7 @@ void main() {
 
       // Inicialmente PF
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
 
       // Alterna para PJ no seletor de espaços
       await tester.tap(find.byKey(const ValueKey('space_selector')));
@@ -93,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Confirma que agora estamos em PJ
-      expect(find.text('Empresa (PJ)'), findsOneWidget);
+      expect(find.textContaining('Empresa · '), findsOneWidget);
       expect(find.text(r'R$ 5.000,00'), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsNothing);
 
@@ -125,7 +125,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Confirma restauração dos dados e tema de PF
-      expect(find.text('Pessoal (PF)'), findsOneWidget);
+      expect(find.textContaining('Pessoal · '), findsOneWidget);
       expect(find.text(r'R$ 1.000,00'), findsOneWidget);
       expect(find.text(r'R$ 5.000,00'), findsNothing);
 

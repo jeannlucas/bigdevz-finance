@@ -39,13 +39,14 @@ class StatementController extends Controller
                 'account',
                 'category',
                 'receipt.installment.agreement.category',
-                'receiptReversal',
+                'receiptReversal.receipt.installment.agreement.category',
                 'payment.payable.category',
-                'paymentReversal',
+                'paymentReversal.payment.payable.category',
                 'transfer.sourceAccount',
                 'transfer.destinationAccount',
                 'transfer.space',
                 'transfer.destinationSpace',
+                'transferReversal.transfer',
                 'transferReversal.sourceAccount',
                 'transferReversal.destinationAccount',
                 'transferReversal.space',
@@ -61,7 +62,9 @@ class StatementController extends Controller
             $query->where(function ($q) use ($catId) {
                 $q->where('category_id', $catId)
                     ->orWhereHas('payment.payable', fn ($pq) => $pq->where('category_id', $catId))
-                    ->orWhereHas('receipt.installment.agreement', fn ($aq) => $aq->where('category_id', $catId));
+                    ->orWhereHas('paymentReversal.payment.payable', fn ($pq) => $pq->where('category_id', $catId))
+                    ->orWhereHas('receipt.installment.agreement', fn ($aq) => $aq->where('category_id', $catId))
+                    ->orWhereHas('receiptReversal.receipt.installment.agreement', fn ($aq) => $aq->where('category_id', $catId));
             });
         }
 

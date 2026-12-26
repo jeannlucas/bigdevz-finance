@@ -239,77 +239,206 @@ void main() {
     expect(find.text('Nenhuma movimentação encontrada'), findsOneWidget);
   });
 
-  testWidgets(
-    'filters statement by direction and shows active filter chip with clear action',
-    (tester) async {
-      final capturedUrls = <String>[];
-      final client = MockClient((request) async {
-        capturedUrls.add(request.url.toString());
-        if (request.url.path == '/spaces/1/accounts') {
-          return http.Response(
-            jsonEncode({'data': []}),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        if (request.url.path == '/spaces/1/statement') {
-          final direction = request.url.queryParameters['direction'];
-          if (direction == 'credit') {
-            return http.Response(
-              jsonEncode({
-                'data': [
-                  {
-                    'id': 1,
-                    'account_id': 1,
-                    'account_name': 'Nubank',
-                    'effective_date': '2026-11-10',
-                    'amount': '800.00',
-                    'raw_amount_cents': 80000,
-                    'direction': 'credit',
-                    'type': 'receipt',
-                    'description': 'Recebimento de Cliente',
-                  },
-                ],
-              }),
-              200,
-              headers: {'content-type': 'application/json'},
-            );
-          }
-          return http.Response(
-            jsonEncode({'data': []}),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response('Not found', 404);
-      });
+  Map<String, Object?> entry(
+    int id,
+    String type,
+    int cents, {
+    String date = '2026-06-10',
+    String account = 'Nubank',
+    String? flow,
+    String? name,
+    int? transferId,
+    String? counterpart,
+    Map<String, Object?>? category,
+  }) => {
+    'id': id,
+    'account_id': id,
+    'account_name': account,
+    'effective_date': date,
+    'amount':
+        '${cents.abs() ~/ 100}.${(cents.abs() % 100).toString().padLeft(2, '0')}',
+    'raw_amount_cents': cents,
+    'direction': cents < 0 ? 'debit' : 'credit',
+    'type': type,
+    'description': 'Pagamento: $name',
+    'name': name,
+    'flow': flow ?? (cents < 0 ? 'out' : 'in'),
+    'transfer_id': transferId,
+    'counterpart_name': counterpart,
+    'category': category,
+  };
 
-      await tester.pumpWidget(buildTestWidget(client: client));
-      await tester.pumpAndSettle();
+  Future<List<Uri>> open(
+    WidgetTester tester,
+    List<Map<String, Object?>> entries, {
+    double width = 1200,
+    PreferencesController? preferences,
+  }) async {
+    tester.view.physicalSize = Size(width, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final statementRequests = <Uri>[];
+    http.Response json(Object data) => http.Response.bytes(
+      utf8.encode(jsonEncode({'data': data})),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/statement')) {
+        statementRequests.add(request.url);
+        return json(entries);
+      }
+      if (request.url.path.endsWith('/accounts')) {
+        return json([
+          for (final (id, name) in [(1, 'Nubank'), (2, 'Itaú')])
+            {
+              'id': id,
+              'name': name,
+              'balance': '10.00',
+              'opening_balance': '10.00',
+              'opening_balance_date': '2026-01-01',
+            },
+        ]);
+      }
+      return http.Response('Not found', 404);
+    });
+    await tester.pumpWidget(
+      buildTestWidget(client: client, preferences: preferences),
+    );
+    await tester.pumpAndSettle();
+    return statementRequests;
+  }
 
-      // Filtros de direção visíveis
-      expect(find.widgetWithText(ChoiceChip, 'Todos'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Entradas'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Saídas'), findsOneWidget);
+  final sample = [
+    entry(
+      1,
+      'payment',
+      -12000,
+      name: 'Mercado',
+      category: {'id': 3, 'name': 'Alimentação', 'type': 'expense'},
+    ),
+    entry(2, 'receipt', 50000, name: 'Salário'),
+    entry(
+      3,
+      'transfer',
+      30000,
+      account: 'Itaú',
+      flow: 'internal',
+      transferId: 9,
+      counterpart: 'Nubank',
+    ),
+    entry(
+      4,
+      'transfer',
+      -30000,
+      flow: 'internal',
+      transferId: 9,
+      counterpart: 'Itaú',
+    ),
+    entry(5, 'payment', -3000, date: '2026-06-04', name: 'Farmácia'),
+    entry(
+      6,
+      'payment_reversal',
+      3000,
+      date: '2026-06-04',
+      flow: 'out',
+      name: 'Farmácia',
+    ),
+  ];
 
-      // Clica em 'Entradas'
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Entradas'));
-      await tester.pumpAndSettle();
+  for (final width in [375.0, 1200.0]) {
+    testWidgets(
+      'AC-UI-034: agrupa por dia e junta as pontas da transferência em ${width.toInt()}px',
+      (tester) async {
+        await open(tester, sample, width: width);
 
-      // Confirma envio do query param direction=credit
-      expect(capturedUrls.any((u) => u.contains('direction=credit')), isTrue);
-      expect(find.text('RECEBIMENTO DE CLIENTE'), findsOneWidget);
+        expect(find.textContaining('10 de junho'), findsOneWidget);
+        expect(find.text('NUBANK → ITAÚ'), findsOneWidget);
+        expect(find.text('MERCADO'), findsOneWidget);
+        // Entrou 500, saiu 120: nem a transferência nem o estorno somam.
+        expect(find.text(r'R$ 500,00'), findsOneWidget);
+        expect(find.text(r'R$ 120,00'), findsOneWidget);
+        expect(find.text(r'+ R$ 380,00'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
-      // Chip de filtro ativo é exibido
-      expect(find.text('Tipo: Entradas'), findsOneWidget);
-      expect(find.text('Limpar filtros'), findsOneWidget);
+  testWidgets('AC-UI-034: filtra por tipo e busca sem acento, sem nova carga', (
+    tester,
+  ) async {
+    final requests = await open(tester, sample);
+    final loads = requests.length;
 
-      // Clica em Limpar filtros
-      await tester.tap(find.text('Limpar filtros').first);
-      await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Entrou'));
+    await tester.pumpAndSettle();
+    expect(find.text('SALÁRIO'), findsOneWidget);
+    expect(find.text('MERCADO'), findsNothing);
 
-      // Volta para Todos
-      expect(capturedUrls.last.contains('direction='), isFalse);
-    },
-  );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Transferências'));
+    await tester.pumpAndSettle();
+    expect(find.text('NUBANK → ITAÚ'), findsOneWidget);
+    expect(find.text('SALÁRIO'), findsNothing);
+
+    await tester.tap(find.text('Limpar filtros'));
+    await tester.pumpAndSettle();
+    final afterClear = requests.length;
+    await tester.enterText(find.byType(TextField), 'alimentacao');
+    await tester.pumpAndSettle();
+    expect(find.text('MERCADO'), findsOneWidget);
+    expect(find.text('SALÁRIO'), findsNothing);
+
+    expect(afterClear, loads + 1);
+    expect(requests.length, afterClear);
+  });
+
+  testWidgets('AC-UI-034: numa conta só, a transferência conta como saída', (
+    tester,
+  ) async {
+    final requests = await open(tester, [sample[3]]);
+    await tester.tap(find.text('Todas as contas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'NUBANK'));
+    await tester.pumpAndSettle();
+
+    expect(requests.last.queryParameters['account_id'], '1');
+    expect(find.text('TRANSFERÊNCIA PARA ITAÚ'), findsOneWidget);
+    expect(find.text(r'R$ 300,00'), findsOneWidget);
+  });
+
+  testWidgets('AC-UI-035: detalhes mostram conta, tipo e categoria', (
+    tester,
+  ) async {
+    await open(tester, sample);
+    await tester.tap(find.text('MERCADO'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detalhes do lançamento'), findsOneWidget);
+    expect(find.text('Pagamento'), findsOneWidget);
+    expect(find.text('10/06/2026'), findsOneWidget);
+    expect(find.text('Alimentação'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Fechar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detalhes do lançamento'), findsNothing);
+  });
+
+  testWidgets('AC-UI-034: valores ocultos também para o leitor de tela', (
+    tester,
+  ) async {
+    await storage.write(PreferencesController.hideByDefaultKey, 'true');
+    final preferences = PreferencesController(storage: storage);
+    await preferences.load();
+    await open(tester, sample, preferences: preferences);
+    expect(find.textContaining(RegExp(r'\d,\d\d')), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'\d,\d\d')), findsNothing);
+  });
+
+  testWidgets('AC-UI-034: avisa quando a lista chega ao limite', (
+    tester,
+  ) async {
+    await open(tester, [
+      for (var i = 0; i < 500; i++) entry(i, 'payment', -100, name: 'Item $i'),
+    ]);
+    expect(find.textContaining('500 lançamentos mais recentes'), findsOne);
+  });
 }

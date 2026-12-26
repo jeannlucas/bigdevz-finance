@@ -11,10 +11,9 @@ import '../accounts/account.dart';
 import '../accounts/accounts_repository.dart';
 import '../auth/auth_models.dart';
 import '../auth/session_controller.dart';
-import '../categories/category_badge.dart';
 import '../categories/category_filter_chip.dart';
-import '../payables/direct_expense_modal.dart';
 import '../settings/preferences_controller.dart';
+import 'statement_details.dart';
 import 'statement_entry.dart';
 import 'statement_repository.dart';
 
@@ -36,7 +35,8 @@ class _StatementTabState extends State<StatementTab> {
   List<Account> _accounts = [];
 
   int? _selectedAccountId;
-  String _selectedDirection = 'all'; // 'all', 'credit', 'debit'
+  _FlowFilter _flowFilter = _FlowFilter.all;
+  String _query = '';
   int? _selectedCategoryId;
   late FinancialPeriodSelection _periodSelection;
 
@@ -64,7 +64,8 @@ class _StatementTabState extends State<StatementTab> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.space.id != widget.space.id) {
       _selectedAccountId = null;
-      _selectedDirection = 'all';
+      _flowFilter = _FlowFilter.all;
+      _query = '';
       _selectedCategoryId = null;
       _periodSelection =
           widget.initialPeriod ?? FinancialPeriodSelection.currentMonth();
@@ -93,7 +94,6 @@ class _StatementTabState extends State<StatementTab> {
         to: _periodSelection.endDate != null
             ? toApiDate(_periodSelection.endDate!)
             : null,
-        direction: _selectedDirection == 'all' ? null : _selectedDirection,
         categoryId: _selectedCategoryId,
       );
 
@@ -117,7 +117,8 @@ class _StatementTabState extends State<StatementTab> {
   void _clearFilters() {
     setState(() {
       _periodSelection = FinancialPeriodSelection.currentMonth();
-      _selectedDirection = 'all';
+      _flowFilter = _FlowFilter.all;
+      _query = '';
       _selectedAccountId = null;
       _selectedCategoryId = null;
     });
@@ -126,94 +127,55 @@ class _StatementTabState extends State<StatementTab> {
 
   bool get _hasActiveFilters =>
       !_periodSelection.isCurrentMonth() ||
-      _selectedDirection != 'all' ||
+      _flowFilter != _FlowFilter.all ||
+      _query.isNotEmpty ||
       _selectedAccountId != null ||
       _selectedCategoryId != null;
 
-  Future<void> _register(
-    Future<void> Function(
-      BuildContext, {
-      required Space space,
-      int? preselectedAccountId,
-    })
-    open,
-  ) => open(
-    context,
-    space: widget.space,
-    preselectedAccountId: _selectedAccountId,
-  );
+  bool get _singleAccount => _selectedAccountId != null;
 
-  Widget _buildHeader(ThemeData theme) {
-    final wide = MediaQuery.sizeOf(context).width >= 640;
-    final title = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Extrato',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (_loading) ...[
-          const SizedBox(width: 8),
-          const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ],
-      ],
-    );
-    final style = FilledButton.styleFrom(
-      minimumSize: Size(0, wide ? 38 : 44),
-      padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 8),
-      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-    );
-    final expense = FilledButton.tonalIcon(
-      style: style,
-      onPressed: () => _register(showDirectExpenseModal),
-      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-      label: const Text('Registrar despesa'),
-    );
-    final income = FilledButton.tonalIcon(
-      style: style,
-      onPressed: () => _register(showDirectIncomeModal),
-      icon: const Icon(Icons.savings_outlined, size: 18),
-      label: const Text('Registrar receita'),
-    );
-    if (wide) {
-      return Row(
-        children: [
-          title,
-          const Spacer(),
-          expense,
-          const SizedBox(width: 8),
-          income,
-        ],
+  /// Lançamentos que passam pela busca e pelo tipo, já carregados da API.
+  List<StatementLine> get _visible {
+    final words = normalizeSearchText(_query).split(' ');
+    return StatementLine.merge(_entries).where((line) {
+      final entry = line.entry;
+      final flow = statementFlow(entry, singleAccount: _singleAccount);
+      final matchesFlow = switch (_flowFilter) {
+        _FlowFilter.all => true,
+        _FlowFilter.inflow => flow == StatementFlow.inflow,
+        _FlowFilter.outflow => flow == StatementFlow.outflow,
+        _FlowFilter.transfer =>
+          entry.transferId != null || entry.flow == StatementFlow.internal,
+      };
+      if (!matchesFlow) return false;
+      final text = normalizeSearchText(
+        [
+          line.title,
+          entry.typeLabel,
+          entry.accountName,
+          entry.category?.fullName ?? '',
+          entry.amount.plain,
+        ].join(' '),
       );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        title,
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: expense),
-            const SizedBox(width: 8),
-            Expanded(child: income),
-          ],
-        ),
-      ],
-    );
+      return words.every(text.contains);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final preferences = context.watch<PreferencesController?>();
-    final obscure = preferences?.obscureValues ?? false;
+    final obscure =
+        context.watch<PreferencesController?>()?.obscureValues ?? false;
     final theme = Theme.of(context);
+    final desktop = MediaQuery.sizeOf(context).width >= 840;
+    final side = desktop ? AppTokens.p24 : AppTokens.p16;
+    final lines = _visible;
+    final days = <String, List<StatementLine>>{};
+    for (final line in lines) {
+      days.putIfAbsent(line.entry.effectiveDate, () => []).add(line);
+    }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1280),
@@ -222,18 +184,33 @@ class _StatementTabState extends State<StatementTab> {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTokens.p16),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 16, side, 16),
+                  sliver: SliverToBoxAdapter(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildHeader(theme),
+                        _buildTitle(theme),
                         const SizedBox(height: AppTokens.p12),
-                        _buildFilters(theme),
-                        if (!_loading && _error == null) ...[
+                        _buildFilters(theme, desktop),
+                        if (_error == null && lines.isNotEmpty) ...[
                           const SizedBox(height: AppTokens.p16),
-                          _buildSummaryCard(theme, obscure),
+                          _Totals(
+                            lines: lines,
+                            singleAccount: _singleAccount,
+                            obscure: obscure,
+                          ),
+                        ],
+                        if (_entries.length >= StatementRepository.limit) ...[
+                          const SizedBox(height: AppTokens.p8),
+                          Text(
+                            'Mostrando os ${StatementRepository.limit} '
+                            'lançamentos mais recentes. Escolha um período '
+                            'menor para ver o total completo.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -259,16 +236,16 @@ class _StatementTabState extends State<StatementTab> {
                       ),
                     ),
                   )
-                else if (_entries.isEmpty)
+                else if (lines.isEmpty)
                   SliverToBoxAdapter(
                     child: FinancialEmptyPanel(
                       icon: AppIcons.receipt,
                       title: _hasActiveFilters
-                          ? 'Nenhuma movimentação neste filtro'
+                          ? 'Nenhum lançamento neste filtro'
                           : 'Nenhuma movimentação encontrada',
                       message: _hasActiveFilters
-                          ? 'Ajuste o período, a direção, a categoria ou a conta.'
-                          : 'Ainda não há lançamentos efetivados neste período.',
+                          ? 'Mude a busca, o período, a categoria ou a conta.'
+                          : 'Nada entrou nem saiu das contas neste período.',
                       action: _hasActiveFilters
                           ? OutlinedButton(
                               onPressed: _clearFilters,
@@ -279,17 +256,31 @@ class _StatementTabState extends State<StatementTab> {
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.p16,
-                    ),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final entry = _entries[index];
-                        return _StatementTile(entry: entry, obscure: obscure);
-                      }, childCount: _entries.length),
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    sliver: SliverList.separated(
+                      itemCount: days.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppTokens.p16),
+                      itemBuilder: (context, index) {
+                        final day = days.entries.elementAt(index);
+                        return _DayGroup(
+                          date: day.key,
+                          lines: day.value,
+                          singleAccount: _singleAccount,
+                          obscure: obscure,
+                          onOpen: (line) => showStatementDetails(
+                            context,
+                            space: widget.space,
+                            line: line,
+                            obscure: obscure,
+                          ),
+                        );
+                      },
                     ),
                   ),
-                const SliverToBoxAdapter(child: SizedBox(height: 80)),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppTokens.launchClearance),
+                ),
               ],
             ),
           ),
@@ -298,17 +289,25 @@ class _StatementTabState extends State<StatementTab> {
     );
   }
 
-  Widget _buildFilters(ThemeData theme) {
-    Account? selectedAccount;
-    if (_selectedAccountId != null) {
-      for (final a in _accounts) {
-        if (a.id == _selectedAccountId) {
-          selectedAccount = a;
-          break;
-        }
-      }
-    }
+  Widget _buildTitle(ThemeData theme) => Row(
+    children: [
+      Text(
+        'Extrato',
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      if (_loading && _entries.isNotEmpty) ...[
+        const SizedBox(width: AppTokens.p8),
+        const SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ],
+    ],
+  );
 
+  Widget _buildFilters(ThemeData theme, bool desktop) {
     final period = FinancialPeriodBar(
       selection: _periodSelection,
       showOverdue: false,
@@ -317,310 +316,203 @@ class _StatementTabState extends State<StatementTab> {
         _load();
       },
     );
-    final controls = Wrap(
-      spacing: AppTokens.p8,
-      runSpacing: AppTokens.p8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text('Movimentação', style: theme.textTheme.labelLarge),
-        ChoiceChip(
-          label: const Text('Todos'),
-          selected: _selectedDirection == 'all',
-          onSelected: (selected) {
-            if (selected) {
-              setState(() => _selectedDirection = 'all');
-              _load();
-            }
-          },
-        ),
-        ChoiceChip(
-          avatar: const Icon(
-            Icons.arrow_downward,
-            size: 14,
-            color: AppTokens.income,
-          ),
-          label: const Text('Entradas'),
-          selected: _selectedDirection == 'credit',
-          onSelected: (selected) {
-            if (selected) {
-              setState(() => _selectedDirection = 'credit');
-              _load();
-            }
-          },
-        ),
-        ChoiceChip(
-          avatar: const Icon(
-            Icons.arrow_upward,
-            size: 14,
-            color: AppTokens.expense,
-          ),
-          label: const Text('Saídas'),
-          selected: _selectedDirection == 'debit',
-          onSelected: (selected) {
-            if (selected) {
-              setState(() => _selectedDirection = 'debit');
-              _load();
-            }
-          },
-        ),
-        CategoryFilterChip(
-          spaceId: widget.space.id,
-          selectedCategoryId: _selectedCategoryId,
-          onChanged: (catId) {
-            setState(() => _selectedCategoryId = catId);
-            _load();
-          },
-        ),
-        if (_accounts.isNotEmpty)
-          SizedBox(
-            width: 256,
-            child: DropdownButtonHideUnderline(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(AppTokens.r8),
-                ),
-                child: DropdownButton<int?>(
-                  value: _selectedAccountId,
-                  hint: const Text('Todas as contas'),
-                  isDense: true,
-                  isExpanded: true,
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Todas as contas'),
-                    ),
-                    for (final acc in _accounts)
-                      DropdownMenuItem<int?>(
-                        value: acc.id,
-                        child: Text(
-                          toFinancialUpper(acc.name),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (accId) {
-                    setState(() => _selectedAccountId = accId);
-                    _load();
-                  },
-                ),
-              ),
-            ),
-          ),
-      ],
+    final search = CompactSearchField(
+      query: _query,
+      hintText: 'Buscar por nome, conta, categoria ou valor',
+      onChanged: (text) => setState(() => _query = text),
     );
-    final desktop = MediaQuery.sizeOf(context).width >= 840;
+    final chips = [
+      for (final option in _FlowFilter.values)
+        ChoiceChip(
+          label: Text(option.label),
+          showCheckmark: false,
+          selected: _flowFilter == option,
+          onSelected: (_) => setState(() => _flowFilter = option),
+        ),
+      if (_accounts.length > 1) _buildAccountFilter(theme),
+      CategoryFilterChip(
+        spaceId: widget.space.id,
+        selectedCategoryId: _selectedCategoryId,
+        onChanged: (id) {
+          setState(() => _selectedCategoryId = id);
+          _load();
+        },
+      ),
+      if (_hasActiveFilters)
+        TextButton(
+          onPressed: _clearFilters,
+          child: const Text('Limpar filtros'),
+        ),
+    ];
+
+    if (desktop) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(width: 280, child: period),
+              const SizedBox(width: AppTokens.p12),
+              Expanded(child: search),
+            ],
+          ),
+          const SizedBox(height: AppTokens.p12),
+          Wrap(
+            spacing: AppTokens.p8,
+            runSpacing: AppTokens.p8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: chips,
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (desktop)
-          FinancialFilterPanel(
-            period: period,
-            controls: controls,
-            onClear: _hasActiveFilters ? _clearFilters : null,
-          )
-        else ...[
-          period,
-          const SizedBox(height: AppTokens.p8),
-          controls,
-        ],
-        // Chips de filtros ativos e botão de limpar
-        if (_hasActiveFilters) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Filtros ativos:',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (!_periodSelection.isCurrentMonth())
-                InputChip(
-                  avatar: const Icon(Icons.date_range_rounded, size: 14),
-                  label: Text('Período: ${_periodSelection.label}'),
-                  onDeleted: () {
-                    setState(
-                      () => _periodSelection =
-                          FinancialPeriodSelection.currentMonth(),
-                    );
-                    _load();
-                  },
-                  visualDensity: VisualDensity.compact,
-                ),
-              if (_selectedDirection != 'all')
-                InputChip(
-                  avatar: Icon(
-                    _selectedDirection == 'credit'
-                        ? Icons.arrow_downward
-                        : Icons.arrow_upward,
-                    size: 14,
-                    color: _selectedDirection == 'credit'
-                        ? AppTokens.income
-                        : AppTokens.expense,
-                  ),
-                  label: Text(
-                    'Tipo: ${_selectedDirection == 'credit' ? 'Entradas' : 'Saídas'}',
-                  ),
-                  onDeleted: () {
-                    setState(() => _selectedDirection = 'all');
-                    _load();
-                  },
-                  visualDensity: VisualDensity.compact,
-                ),
-              if (selectedAccount != null)
-                InputChip(
-                  avatar: const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 14,
-                  ),
-                  label: Text(
-                    'Conta: ${toFinancialUpper(selectedAccount.name)}',
-                  ),
-                  onDeleted: () {
-                    setState(() => _selectedAccountId = null);
-                    _load();
-                  },
-                  visualDensity: VisualDensity.compact,
-                ),
-              if (_selectedCategoryId != null)
-                InputChip(
-                  avatar: const Icon(Icons.category_rounded, size: 14),
-                  label: const Text('Categoria filtrada'),
-                  onDeleted: () {
-                    setState(() => _selectedCategoryId = null);
-                    _load();
-                  },
-                  visualDensity: VisualDensity.compact,
-                ),
-              ActionChip(
-                avatar: const Icon(Icons.clear_all_rounded, size: 14),
-                label: const Text('Limpar filtros'),
-                onPressed: _clearFilters,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ],
+        period,
+        const SizedBox(height: AppTokens.p8),
+        search,
+        const SizedBox(height: AppTokens.p8),
+        // Uma linha só: os filtros rolam para o lado em vez de empurrar a lista.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(spacing: AppTokens.p8, children: chips),
+        ),
       ],
     );
   }
 
-  Widget _buildSummaryCard(ThemeData theme, bool obscure) {
-    int totalCreditCents = 0;
-    int totalDebitCents = 0;
+  Widget _buildAccountFilter(ThemeData theme) {
+    final selected = _accounts
+        .where((account) => account.id == _selectedAccountId)
+        .firstOrNull;
+    return MenuAnchor(
+      menuChildren: [
+        for (final account in [null, ..._accounts])
+          MenuItemButton(
+            onPressed: () {
+              setState(() => _selectedAccountId = account?.id);
+              _load();
+            },
+            child: Text(
+              account == null
+                  ? 'Todas as contas'
+                  : toFinancialUpper(account.name),
+            ),
+          ),
+      ],
+      builder: (_, menu, _) => FilterChip(
+        showCheckmark: false,
+        selected: selected != null,
+        avatar: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+        label: Text(
+          selected == null
+              ? 'Todas as contas'
+              : toFinancialUpper(selected.name),
+        ),
+        onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    );
+  }
+}
 
-    for (final entry in _entries) {
-      if (entry.direction.isCredit) {
-        totalCreditCents += entry.amount.cents;
-      } else {
-        totalDebitCents += entry.amount.cents;
-      }
-    }
+enum _FlowFilter {
+  all('Tudo'),
+  inflow('Entrou'),
+  outflow('Saiu'),
+  transfer('Transferências');
 
-    final netCents = totalCreditCents - totalDebitCents;
-    final netMoney = Money(netCents.abs());
+  const _FlowFilter(this.label);
+
+  final String label;
+}
+
+String _signed(int cents, {required bool obscure}) {
+  final sign = cents > 0
+      ? '+ '
+      : cents < 0
+      ? '- '
+      : '';
+  return '$sign${obscure ? r'R$ ••••••••' : Money(cents.abs()).brl}';
+}
+
+/// Quanto entrou, saiu e sobrou no que está na lista.
+class _Totals extends StatelessWidget {
+  const _Totals({
+    required this.lines,
+    required this.singleAccount,
+    required this.obscure,
+  });
+
+  final List<StatementLine> lines;
+  final bool singleAccount;
+  final bool obscure;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final totals = statementTotals(
+      lines.map((line) => line.entry),
+      singleAccount: singleAccount,
+    );
+    Widget figure(String label, String value, {bool alert = false}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: alert ? theme.colorScheme.error : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    String plain(int cents) => obscure ? r'R$ ••••••••' : Money(cents).brl;
 
     return Card(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTokens.r12),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppTokens.p16),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Entradas',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    obscure ? 'R\$ ••••••••' : Money(totalCreditCents).brl,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
+            Row(
+              children: [
+                figure('Entrou', plain(totals.inflow)),
+                const SizedBox(width: AppTokens.p12),
+                figure('Saiu', plain(totals.outflow)),
+                const SizedBox(width: AppTokens.p12),
+                figure(
+                  'Sobrou',
+                  obscure
+                      ? r'R$ ••••••••'
+                      : _signed(totals.net, obscure: false),
+                  alert: !obscure && totals.net < 0,
+                ),
+              ],
+            ),
+            if (lines.any((line) => line.destination != null)) ...[
+              const SizedBox(height: AppTokens.p8),
+              Text(
+                'Transferências entre suas contas não entram na soma.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            Container(
-              height: 36,
-              width: 1,
-              color: theme.colorScheme.outlineVariant,
-            ),
-            const SizedBox(width: AppTokens.p16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Saídas',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    obscure ? 'R\$ ••••••••' : Money(totalDebitCents).brl,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              height: 36,
-              width: 1,
-              color: theme.colorScheme.outlineVariant,
-            ),
-            const SizedBox(width: AppTokens.p16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Líquido',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    obscure
-                        ? 'R\$ ••••••••'
-                        : '${netCents < 0 ? '-' : '+'} ${netMoney.brl}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: netCents < 0
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ],
         ),
       ),
@@ -628,87 +520,174 @@ class _StatementTabState extends State<StatementTab> {
   }
 }
 
-class _StatementTile extends StatelessWidget {
-  const _StatementTile({required this.entry, required this.obscure});
+/// Os lançamentos de um dia, com o resultado dele no cabeçalho.
+class _DayGroup extends StatelessWidget {
+  const _DayGroup({
+    required this.date,
+    required this.lines,
+    required this.singleAccount,
+    required this.obscure,
+    required this.onOpen,
+  });
 
-  final StatementEntry entry;
+  final String date;
+  final List<StatementLine> lines;
+  final bool singleAccount;
   final bool obscure;
+  final ValueChanged<StatementLine> onOpen;
+
+  String get _label {
+    final day = parseApiDate(date);
+    final prefix = switch (daysFromToday(day)) {
+      0 => 'Hoje',
+      -1 => 'Ontem',
+      _ => null,
+    };
+    if (prefix == null) return formatLongDate(day);
+    return '$prefix, ${day.day} de ${monthName(day.month)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isCredit = entry.direction.isCredit;
-
-    final sign = isCredit ? '+' : '-';
-    final color = isCredit ? AppTokens.income : AppTokens.expense;
-
-    final formattedValue = obscure
-        ? '$sign R\$ ••••••••'
-        : '$sign ${entry.amount.brl}';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppTokens.p8),
-      padding: const EdgeInsets.all(AppTokens.p12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppTokens.r12),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+    final net = statementTotals(
+      lines.map((line) => line.entry),
+      singleAccount: singleAccount,
+    ).net;
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _label[0].toUpperCase() + _label.substring(1),
+                  style: style,
+                ),
+              ),
+              // Com um lançamento só, o total repetiria o valor da linha.
+              if (lines.length > 1 && net != 0)
+                Text(_signed(net, obscure: obscure), style: style),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: color.withValues(alpha: 0.12),
-            child: Icon(
-              isCredit
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              color: color,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: AppTokens.p12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  toFinancialUpper(entry.description),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (index, line) in lines.indexed) ...[
+                if (index > 0) const Divider(height: 1, indent: 64),
+                _LineTile(
+                  line: line,
+                  obscure: obscure,
+                  onTap: () => onOpen(line),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${toFinancialUpper(entry.accountName)} • ${formatDateBr(entry.effectiveDate)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (entry.category != null) ...[
-                  const SizedBox(height: 4),
-                  CategoryBadge(category: entry.category!, compact: true),
-                ],
               ],
-            ),
+            ],
           ),
-          const SizedBox(width: AppTokens.p8),
-          Semantics(
-            label: isCredit
-                ? 'Entrada de ${entry.amount.brl}'
-                : 'Saída de ${entry.amount.brl}',
-            child: Text(
-              formattedValue,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+        ),
+      ],
+    );
+  }
+}
+
+class _LineTile extends StatelessWidget {
+  const _LineTile({
+    required this.line,
+    required this.obscure,
+    required this.onTap,
+  });
+
+  final StatementLine line;
+  final bool obscure;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final entry = line.entry;
+    final moved = line.destination != null;
+    final credit = entry.direction.isCredit;
+    final category = entry.category;
+    final value = moved
+        ? (obscure ? r'R$ ••••••••' : entry.amount.brl)
+        : _signed(entry.rawAmountCents, obscure: obscure);
+    final incomeColor = theme.brightness == Brightness.dark
+        ? AppTokens.chartInDark
+        : AppTokens.income;
+    final color = category?.colorValue ?? scheme.primary;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: entry.transferId == null && category != null
+                  ? Icon(category.iconData, size: 18, color: color)
+                  : AppIcon(
+                      entry.transferId != null
+                          ? AppIcons.transfer
+                          : credit
+                          ? AppIcons.moneyIn
+                          : AppIcons.moneyOut,
+                      size: 18,
+                      color: color,
+                    ),
+            ),
+            const SizedBox(width: AppTokens.p12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    toFinancialUpper(line.title),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    [
+                      if (moved || entry.isReversal) entry.typeLabel,
+                      if (!moved) toFinancialUpper(entry.accountName),
+                      if (category != null) category.name,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: AppTokens.p12),
+            Text(
+              value,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: moved
+                    ? scheme.onSurfaceVariant
+                    : credit
+                    ? incomeColor
+                    : scheme.onSurface,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

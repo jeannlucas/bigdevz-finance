@@ -16,7 +16,6 @@ import '../auth/session_controller.dart';
 import 'payable.dart';
 import 'payable_edit_screen.dart';
 import 'payables_repository.dart';
-import 'payables_tab.dart' show payableStatusChip;
 import 'payment_fix_screen.dart';
 import 'payment_form_screen.dart';
 
@@ -520,3 +519,18 @@ class _PaymentTile extends StatelessWidget {
     );
   }
 }
+
+/// Situação com vencimento: parcial e vencida podem coexistir.
+Widget payableStatusChip(Payable payable) => StatusChip(
+  label: payable.overdue
+      ? (payable.status == PayableStatus.partial
+            ? 'Parcial · vencida'
+            : 'Vencida')
+      : payable.status.label,
+  tone: switch (payable.status) {
+    _ when payable.overdue => StatusTone.danger,
+    PayableStatus.paid => StatusTone.success,
+    PayableStatus.partial || PayableStatus.awaitingAmount => StatusTone.warning,
+    _ => StatusTone.neutral,
+  },
+);

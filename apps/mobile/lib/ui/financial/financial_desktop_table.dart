@@ -29,94 +29,41 @@ class FinancialDesktopTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final label = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.35,
-        ),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppTokens.r12),
-        ),
-        border: Border(
-          top: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          left: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          right: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          bottom: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
       child: Row(
         children: [
           if (isSelectionActive) ...[
             const SizedBox(width: 32),
             const SizedBox(width: 8),
           ],
-          const SizedBox(
-            width: 96,
-            child: Text(
-              'Vencimento',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
+          SizedBox(width: 112, child: Text('Vencimento', style: label)),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             flex: 5,
-            child: Text(
-              'Descrição / Favorecido',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
+            child: Text('Descrição / Favorecido', style: label),
           ),
           const SizedBox(width: 12),
-          const Expanded(
-            flex: 3,
-            child: Text(
-              'Categoria',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
+          Expanded(flex: 3, child: Text('Categoria', style: label)),
           const SizedBox(width: 12),
-          const Expanded(
-            flex: 2,
-            child: Text(
-              'Tipo / Parcela',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
+          Expanded(flex: 2, child: Text('Tipo / Parcela', style: label)),
           const SizedBox(width: 12),
-          const SizedBox(
-            width: 110,
-            child: Text(
-              'Situação',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
+          SizedBox(width: 110, child: Text('Situação', style: label)),
           const SizedBox(width: 12),
-          const SizedBox(
+          SizedBox(
             width: 120,
-            child: Text(
-              'Valor',
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
+            child: Text('Valor', textAlign: TextAlign.right, style: label),
           ),
           if (hasQuickAction) ...[
             const SizedBox(width: 16),
-            const SizedBox(
+            SizedBox(
               width: 90,
-              child: Text(
-                'Ações',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
+              child: Text('Ações', textAlign: TextAlign.center, style: label),
             ),
           ],
         ],
@@ -161,18 +108,26 @@ class FinancialDesktopTableRow<T extends FinancialItemView>
     final obscure =
         context.watch<PreferencesController?>()?.obscureValues ?? false;
     final isSelectable = isSelectionActive && item.isEligibleForBatch;
+    final shape = BorderRadius.vertical(
+      top: isFirst ? const Radius.circular(AppTokens.r12) : Radius.zero,
+      bottom: isLast ? const Radius.circular(AppTokens.r12) : Radius.zero,
+    );
+    final due = parseApiDate(item.dueDate);
 
     return Container(
       decoration: BoxDecoration(
         color: isSelected
             ? theme.colorScheme.primaryContainer.withValues(alpha: 0.2)
             : theme.colorScheme.surface,
-        borderRadius: isLast
-            ? const BorderRadius.vertical(
-                bottom: Radius.circular(AppTokens.r12),
-              )
-            : BorderRadius.zero,
+        borderRadius: shape,
         border: Border(
+          top: isFirst
+              ? BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                )
+              : BorderSide.none,
           left: BorderSide(
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
           ),
@@ -190,11 +145,7 @@ class FinancialDesktopTableRow<T extends FinancialItemView>
           onTap: isSelectionActive
               ? (isSelectable ? onToggleSelect : null)
               : onTap,
-          borderRadius: isLast
-              ? const BorderRadius.vertical(
-                  bottom: Radius.circular(AppTokens.r12),
-                )
-              : BorderRadius.zero,
+          borderRadius: shape,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -215,15 +166,33 @@ class FinancialDesktopTableRow<T extends FinancialItemView>
                   const SizedBox(width: 8),
                 ],
 
-                // A situação da obrigação é exibida na coluna de status.
                 SizedBox(
-                  width: 96,
-                  child: Text(
-                    formatDateBr(item.dueDate),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  width: 112,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatDateBr(item.dueDate),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      // Só o que está perto ou atrasado ganha o prazo.
+                      if (!item.isSettled && daysFromToday(due) <= 30)
+                        Text(
+                          dueLabel(due),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: item.isOverdue
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -305,10 +274,19 @@ class FinancialDesktopTableRow<T extends FinancialItemView>
                   width: 110,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: StatusChip(
-                      label: item.statusLabel,
-                      tone: item.statusTone,
-                    ),
+                    // O estado comum fica em texto: selo só para exceções.
+                    child: item.statusTone == StatusTone.neutral
+                        ? Text(
+                            item.statusLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        : StatusChip(
+                            label: item.statusLabel,
+                            tone: item.statusTone,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -45,6 +45,12 @@ class AppTokens {
   static const Color warning = Color(0xFFD97706); // Âmbar atenção / pendente
   static const Color neutral = Color(0xFF5A6E85); // Neutro secundário
 
+  // Par dos gráficos de entradas e saídas, validado para daltonismo nos dois
+  // temas. O verde e o vermelho acima não se distinguem bem lado a lado.
+  static const Color chartInLight = Color(0xFF0E9F6E);
+  static const Color chartInDark = Color(0xFF1FA97A);
+  static const Color chartOut = Color(0xFFE8702A);
+
   // Superfícies tema claro
   static const Color lightBackground = Color(0xFFF5F7FA);
   static const Color lightSurface = Colors.white;

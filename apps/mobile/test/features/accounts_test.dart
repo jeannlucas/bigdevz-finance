@@ -240,7 +240,15 @@ void main() {
       (tester) async {
         fake.seed(7, 50000, '2026-03-10');
         await pump(tester, const AccountsTab(space: pf));
-        expect(find.text(r'Saldo total: R$ 1.500,00'), findsOneWidget);
+        expect(find.text('Saldo total'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('accounts-total')),
+            matching: find.text(r'R$ 1.500,00'),
+            matchRoot: true,
+          ),
+          findsOneWidget,
+        );
         await tapText(tester, 'Banco PF');
         await tapText(tester, 'Editar conta');
         await tester.enterText(
@@ -383,7 +391,15 @@ void main() {
         expect(fake.balanceCents, 150000, reason: 'arquivar não muda dinheiro');
 
         await pump(tester, const AccountsTab(space: pf));
-        expect(find.text(r'Saldo total: R$ 1.500,00'), findsOneWidget);
+        expect(find.text('Saldo total'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('accounts-total')),
+            matching: find.text(r'R$ 1.500,00'),
+            matchRoot: true,
+          ),
+          findsOneWidget,
+        );
         expect(find.textContaining('1 ativa · 1 arquivada'), findsOneWidget);
         expect(find.text('Arquivadas'), findsOneWidget);
 
@@ -702,7 +718,7 @@ void main() {
     );
 
     testWidgets(
-      'AccountsTab: na lista Todas as contas renderiza logo do banco e subtítulo com modalidade',
+      'AccountsTab: na lista Todas as contas renderiza logo do banco e último lançamento',
       (tester) async {
         fake.seed(7, 50000, '2026-03-10');
         fake.accounts[7]!.name = 'Banco do Brasil - Corrente';
@@ -711,7 +727,7 @@ void main() {
 
         expect(find.text('Todas as contas'), findsOneWidget);
         expect(find.text('BANCO DO BRASIL - CORRENTE'), findsWidgets);
-        expect(find.text('Corrente · Saldo disponível'), findsOneWidget);
+        expect(find.text('Sem lançamentos ainda'), findsWidgets);
         expect(
           find.byWidgetPredicate(
             (widget) =>

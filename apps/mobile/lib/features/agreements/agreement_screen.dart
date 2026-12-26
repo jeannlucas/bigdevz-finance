@@ -9,7 +9,7 @@ import '../auth/session_controller.dart';
 import 'agreement.dart';
 import 'agreement_modal.dart';
 import 'agreements_repository.dart';
-import 'agreements_tab.dart';
+import 'agreement_card.dart';
 import 'installment_screen.dart';
 
 class AgreementScreen extends StatelessWidget {

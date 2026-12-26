@@ -6,12 +6,14 @@ class StatementRepository {
 
   final ApiClient _api;
 
+  /// Máximo de lançamentos que a API devolve por consulta.
+  static const limit = 500;
+
   Future<List<StatementEntry>> list(
     int spaceId, {
     int? accountId,
     String? from,
     String? to,
-    String? direction,
     int? categoryId,
   }) async {
     final queryParams = <String>[];
@@ -23,9 +25,6 @@ class StatementRepository {
     }
     if (to != null && to.isNotEmpty) {
       queryParams.add('to=$to');
-    }
-    if (direction != null && direction.isNotEmpty && direction != 'all') {
-      queryParams.add('direction=$direction');
     }
     if (categoryId != null) {
       queryParams.add('category_id=$categoryId');
