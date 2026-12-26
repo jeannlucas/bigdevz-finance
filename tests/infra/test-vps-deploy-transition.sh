@@ -166,6 +166,10 @@ sed \
   -e "s|HEALTH_TIMEOUT=\"\${HEALTH_TIMEOUT:-30}\"|HEALTH_TIMEOUT=\"\${HEALTH_TIMEOUT:-2}\"|g" \
   "$REPO_DIR/scripts/vps-deploy.sh" > "$SANDBOX_SCRIPT"
 chmod +x "$SANDBOX_SCRIPT"
+mkdir -p "$TEST_DIR/lib" "$REPO_DIR/scripts/lib"
+cp "$(dirname "$SCRIPT_SRC")/lib/sentinela-notify.sh" "$TEST_DIR/lib/sentinela-notify.sh"
+cp "$(dirname "$SCRIPT_SRC")/lib/sentinela-notify.sh" "$REPO_DIR/scripts/lib/sentinela-notify.sh"
+emits() { grep "DOCKER: exec sentinela-api-prod sentinela-emit" "$EVENTS_LOG" || true; }
 
 echo "=========================================================="
 echo "  BigDev.Z Finance — Teste de Transição e Gatilho SemVer   "
@@ -335,6 +339,12 @@ if ! grep -q "DOCKER: compose --env-file .env.production -f docker-compose.produ
   echo "❌ FALHOU (Comando docker compose up --no-build não foi emitido)"
   exit 1
 fi
+CORRELATIONS=$(emits | grep -oE -- "--correlation [^ ]+" | sort -u | wc -l | tr -d ' ')
+if [ "$(emits | grep -c -- "--type deploy.started")" -ne 1 ] || [ "$(emits | grep -c -- "--type deploy.succeeded")" -ne 1 ] ||
+   [ "$CORRELATIONS" -ne 1 ] || ! emits | grep -q -- "--project bigdevz-finance --env prod"; then
+  echo "❌ FALHOU (Sentinela: sucesso sem par iniciado/realizado com o mesmo correlation_id)"
+  exit 1
+fi
 echo "✅ PASSOU"
 
 # ------------------------------------------------------------------------------
@@ -380,6 +390,11 @@ bash "$SANDBOX_SCRIPT" --tag v1.0.2 --digest "$TEST_DIGEST" --web-hash "$VALID_W
 DEPLOY_EXIT=$?
 set -e
 export MOCK_CURL_FAIL=0
+if ! emits | grep -q -- "--type deploy.failed" || ! emits | grep -q -- "--severity critical" ||
+   emits | grep -q -- "--type deploy.succeeded"; then
+  echo "❌ FALHOU (Sentinela: falha pós-migração não gerou deploy.failed crítico)"
+  exit 1
+fi
 
 if [ "$DEPLOY_EXIT" -eq 0 ]; then
   echo "❌ FALHOU (Deploy deveria ter falhado com exit code diferente de zero)"

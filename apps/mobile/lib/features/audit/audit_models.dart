@@ -14,6 +14,10 @@ class AuditItem {
     this.createdAt,
   });
 
+  /// O PHP serializa array associativo vazio como lista (`[]`).
+  static Map<String, dynamic> _map(Object? value) =>
+      value is Map<String, dynamic> ? value : const {};
+
   factory AuditItem.fromJson(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>?;
     DateTime? parsedDate;
@@ -29,9 +33,9 @@ class AuditItem {
       isCritical: (json['is_critical'] as bool?) ?? false,
       userName: user?['name'] as String?,
       userEmail: user?['email'] as String?,
-      before: (json['before'] as Map<String, dynamic>?) ?? const {},
-      after: (json['after'] as Map<String, dynamic>?) ?? const {},
-      diff: (json['diff'] as Map<String, dynamic>?) ?? const {},
+      before: _map(json['before']),
+      after: _map(json['after']),
+      diff: _map(json['diff']),
       reason: json['reason'] as String?,
       createdAt: parsedDate,
     );
@@ -89,6 +93,8 @@ class AuditItem {
       case 'payment':
       case 'paid':
         return 'Pagamento de conta';
+      case 'direct_expense':
+        return 'Registro de despesa paga';
       case 'edit':
       case 'updated':
         return 'Alteração de dados';

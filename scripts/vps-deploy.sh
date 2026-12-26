@@ -5,6 +5,16 @@
 # ==============================================================================
 set -euo pipefail
 
+# Avisos ao Sentinela (Discord). Ausência da biblioteca = avisos desligados.
+SENTINELA_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/sentinela-notify.sh"
+if [ -f "$SENTINELA_LIB" ]; then
+  # shellcheck source=lib/sentinela-notify.sh
+  . "$SENTINELA_LIB"
+else
+  sentinela_notify() { :; }
+  sentinela_actor() { printf 'desconhecido'; }
+fi
+
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-${PROJECT_NAME:-finance-prod}}"
 export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 TARGET_DIR="${TARGET_DIR:-/srv/finance}"
@@ -546,6 +556,17 @@ perform_rollback() {
   if [ "$exit_code" -eq 0 ]; then
     return
   fi
+  if [ "$MIGRATIONS_RAN" -eq 1 ]; then
+    sentinela_notify deploy.failed "Deploy $DEPLOY_TAG" --severity critical \
+      --summary "Falhou após as migrações: o banco pode ter sido alterado. Recuperação manual necessária; novos deploys bloqueados." \
+      --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" --field "Código de saída=$exit_code" \
+      --field "Responsável=$(sentinela_actor)"
+  else
+    sentinela_notify deploy.failed "Deploy $DEPLOY_TAG" --severity high \
+      --summary "Falhou antes das migrações; rollback automático para a versão anterior." \
+      --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" --field "Código de saída=$exit_code" \
+      --field "Responsável=$(sentinela_actor)"
+  fi
 
   # Se o diretório web estiver ausente e houver backup legado, restaura imediatamente
   if [ ! -e "$TARGET_DIR/web" ]; then
@@ -586,6 +607,10 @@ perform_rollback() {
     fi
   fi
 }
+SENTINELA_CORRELATION="${SENTINELA_CORRELATION:-${PROJECT_NAME}-${SENTINELA_ENV:-prod}-${DEPLOY_TAG:-sem-tag}-$(date +%s)}"
+sentinela_notify deploy.started "Deploy $DEPLOY_TAG" \
+  --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" \
+  --field "Anterior=${IMPLANTADA_TAG:-$PREVIOUS_COMMIT}" --field "Responsável=$(sentinela_actor)"
 trap perform_rollback EXIT
 
 # ==============================================================================
@@ -721,6 +746,10 @@ safe_write_marker "$MARCADOR_TAG" "$DEPLOY_TAG"
 safe_write_marker "$MARCADOR_COMMIT" "$TARGET_SHA"
 safe_write_marker "$MARCADOR_DIGEST" "$FINANCE_IMAGE_DIGEST"
 rm -f "$RECOVERY_PENDING"
+
+sentinela_notify deploy.succeeded "Deploy $DEPLOY_TAG" \
+  --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" \
+  --field "Anterior=${IMPLANTADA_TAG:-$PREVIOUS_COMMIT}" --field "Responsável=$(sentinela_actor)"
 
 if command -v notify-deploy >/dev/null 2>&1; then
   notify-deploy success --project "$PROJECT_NAME" --msg "Produção promovida com sucesso para $DEPLOY_TAG ($TARGET_SHA)" || true

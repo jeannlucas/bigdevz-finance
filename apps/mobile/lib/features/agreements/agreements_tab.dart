@@ -152,7 +152,9 @@ class _AgreementsTabState extends State<AgreementsTab> {
       _filter = newFilter;
       if (newFilter == 'overdue') {
         _periodSelection = FinancialPeriodSelection.overdue();
-      } else if (newFilter == 'all') {
+      } else if (newFilter == 'all' ||
+          newFilter == 'today' ||
+          newFilter == 'next_30_days') {
         _periodSelection = FinancialPeriodSelection.all();
       } else if (newFilter == 'open') {
         _periodSelection = FinancialPeriodSelection.currentMonth();
@@ -421,12 +423,13 @@ class _AgreementsTabState extends State<AgreementsTab> {
               for (final agreement in agreements) {
                 if (agreement.installments.isNotEmpty) {
                   for (final installment in agreement.installments) {
-                    installmentAdapters.add(
-                      AgreementInstallmentItemAdapter(
-                        agreement: agreement,
-                        installment: installment,
-                      ),
+                    final adapter = AgreementInstallmentItemAdapter(
+                      agreement: agreement,
+                      installment: installment,
                     );
+                    if (adapter.matchesStatus(_filter)) {
+                      installmentAdapters.add(adapter);
+                    }
                   }
                 }
               }

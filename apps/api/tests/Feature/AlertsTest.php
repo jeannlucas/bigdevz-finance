@@ -147,4 +147,19 @@ class AlertsTest extends TestCase
         $this->getJson("/api/spaces/{$this->pf->id}/alerts")
             ->assertNotFound();
     }
+
+    public function test_awaiting_amount_alerts_are_limited_to_next_30_days(): void
+    {
+        $this->postJson("/api/spaces/{$this->pf->id}/cards", ['name' => 'Visa', 'due_day' => 10])->assertCreated();
+        $until = now(config('finance.timezone'))->addDays(30)->toDateString();
+        $bills = $this->pf->payables()->whereNull('amount_cents')->orderBy('due_date')->get();
+        $expected = $bills->filter(fn ($bill) => $bill->due_date->toDateString() <= $until);
+        $this->assertNotEmpty($expected);
+        $this->assertGreaterThan($expected->count(), $bills->count());
+
+        $alerts = $this->getJson("/api/spaces/{$this->pf->id}/alerts")->assertOk()->json('data');
+
+        $this->assertSame($expected->pluck('id')->values()->all(), array_column($alerts, 'target_id'));
+        $this->getJson("/api/spaces/{$this->pf->id}/alerts/badge")->assertOk()->assertJsonPath('data.unread_active_count', $expected->count());
+    }
 }

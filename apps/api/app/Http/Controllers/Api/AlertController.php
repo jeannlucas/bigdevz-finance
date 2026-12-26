@@ -7,6 +7,7 @@ use App\Domain\Receivables\Money;
 use App\Http\Controllers\Controller;
 use App\Models\AlertState;
 use App\Models\Space;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -172,10 +173,13 @@ class AlertController extends Controller
             ];
         }
 
-        // 3. Faturas de cartão e recorrências variáveis aguardando valor
+        // 3. Faturas de cartão e recorrências variáveis aguardando valor, só
+        // até 30 dias: as ocorrências são geradas até 12 meses à frente.
+        $until = Carbon::parse($today)->addDays(30)->toDateString();
         $awaitingPayables = $space->payables()
             ->whereNull('cancelled_at')
             ->whereNull('amount_cents')
+            ->where('due_date', '<=', $until)
             ->orderBy('due_date')
             ->get();
 
