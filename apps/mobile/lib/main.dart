@@ -15,6 +15,7 @@ void main() {
         baseUrl: baseUrl,
         storage: const SecureSessionStorage(),
         recoveryLink: takePasswordRecoveryLink(),
+        inviteEmail: takeInviteEmail(),
       ),
     );
   } on EnvironmentConfigurationException catch (e) {

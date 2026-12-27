@@ -6,9 +6,12 @@ import '../../core/config.dart';
 import '../../core/dates.dart';
 import '../../ui/app_brand.dart';
 import '../../ui/app_icons.dart';
+import '../access/access_screen.dart';
 import '../audit/audit_screen.dart';
 import '../auth/session_controller.dart';
 import '../categories/categories_screen.dart';
+import '../device/device_controller.dart';
+import '../device/device_settings.dart';
 import '../members/space_members_screen.dart';
 import '../period/accounting_period_dialog.dart';
 import '../integrations/presentation/financial_institutions_screen.dart';
@@ -41,7 +44,9 @@ class SettingsScreen extends StatelessWidget {
       }
     }
 
-    final space = context.watch<SessionController?>()?.activeSpace;
+    final session = context.watch<SessionController?>();
+    final space = session?.activeSpace;
+    final device = context.watch<DeviceController?>();
     final hasTools = space != null && (space.isAdmin || space.isFinancial);
 
     void open(Widget screen) {
@@ -100,9 +105,34 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+      if (device != null)
+        _SettingsSection(
+          title: 'Notificações',
+          subtitle: 'Avisos no celular ou no computador.',
+          icon: AppIcons.notification,
+          tiles: [
+            if (device.isMobile && !device.installed)
+              const InstallSettingsTile(),
+            const PushSettingsTiles(),
+          ],
+        ),
     ];
 
     final spaceSections = [
+      if (session?.user?.isOwner ?? false)
+        _SettingsSection(
+          title: 'Acesso ao Finance',
+          subtitle: 'Só você, dono do Finance, vê esta parte.',
+          icon: AppIcons.lock,
+          tiles: [
+            _SettingsLink(
+              icon: Icons.person_add_alt_rounded,
+              title: 'Pessoas com acesso',
+              subtitle: 'Libere o acesso e veja quem está usando.',
+              onTap: () => open(const AccessScreen()),
+            ),
+          ],
+        ),
       if (space != null)
         _SettingsSection(
           title: 'Categorias',

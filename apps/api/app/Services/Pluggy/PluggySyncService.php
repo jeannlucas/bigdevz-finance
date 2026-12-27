@@ -2,6 +2,7 @@
 
 namespace App\Services\Pluggy;
 
+use App\Actions\Accounts\AdjustAccountOpening;
 use App\Models\AccountMovement;
 use App\Models\ExternalTransactionIdentity;
 use App\Models\PluggyAccountLink;
@@ -11,6 +12,7 @@ use App\Models\PluggySyncLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 class PluggySyncService
@@ -20,6 +22,7 @@ class PluggySyncService
         private readonly PluggyApiClient $client,
         private readonly PluggyTransactionNormalizer $normalizer,
         private readonly PluggyMoneyParser $moneyParser,
+        private readonly AdjustAccountOpening $adjustOpening,
     ) {}
 
     public function syncItem(PluggyItem $item, string $trigger = 'manual'): PluggySyncLog
@@ -226,6 +229,9 @@ class PluggySyncService
                     if (! $norm['valid']) {
                         continue;
                     }
+                    if ($link->import_from_date !== null && $norm['posted_at'] < $link->import_from_date->toDateString()) {
+                        continue;
+                    }
 
                     $fingerprint = hash('sha256', implode('|', [
                         $norm['posted_at'],
@@ -268,7 +274,7 @@ class PluggySyncService
                     $possibleDupMovementId = null;
                     if ($link->account_id !== null) {
                         $possibleDupMovementId = AccountMovement::where('account_id', $link->account_id)
-                            ->where('amount_cents', $norm['amount_cents'])
+                            ->where('amount_cents', $norm['type'] === 'credit' ? $norm['amount_cents'] : -$norm['amount_cents'])
                             ->whereDate('effective_date', $norm['posted_at'])
                             ->value('id');
                     }
@@ -318,6 +324,7 @@ class PluggySyncService
 
             if ($nextCursor === null || isset($seenCursors[$nextCursor])) {
                 $link->update(['last_cursor' => null]);
+                $this->applyOpeningBalance($link);
                 break;
             }
 
@@ -334,12 +341,49 @@ class PluggySyncService
         ];
     }
 
+    /**
+     * Conta nova: abertura = saldo do banco menos o que foi importado. Depois
+     * de conferir tudo, o saldo do Finance fica igual ao do banco.
+     */
+    private function applyOpeningBalance(PluggyAccountLink $link): void
+    {
+        if (! $link->set_opening_balance || $link->external_balance_cents === null || $link->import_from_date === null) {
+            return;
+        }
+
+        $account = $link->account;
+        if ($account !== null && ! $account->movements()->exists()) {
+            $imported = (int) PluggyImportedTransaction::where('pluggy_account_link_id', $link->id)
+                ->where('pluggy_status', 'POSTED')
+                ->where('currency_code', 'BRL')
+                ->sum(DB::raw("CASE WHEN type = 'credit' THEN amount_cents ELSE -amount_cents END"));
+
+            $opening = $link->external_balance_cents - $imported;
+            $openedOn = $link->import_from_date->toDateString();
+
+            if ($account->opening_balance_cents !== $opening || $account->opening_balance_date->toDateString() !== $openedOn) {
+                $result = $this->adjustOpening->handle(
+                    $link->user, $link->space, $account->id, $opening, $openedOn,
+                    'Saldo informado pelo banco na conexão com o Meu Pluggy', 'pluggy-opening-'.Str::uuid(),
+                );
+                // Mantém o pedido pendente: a próxima sincronização tenta de novo.
+                if ($result->rejected()) {
+                    return;
+                }
+            }
+        }
+
+        $link->update(['set_opening_balance' => false]);
+    }
+
     private function resolveFromDate(PluggyAccountLink $link): ?string
     {
         if ($link->last_imported_tx_date !== null) {
             $overlap = max(0, (int) config('pluggy.incremental_overlap_days', 3));
 
-            return $link->last_imported_tx_date->subDays($overlap)->toDateString();
+            $from = $link->last_imported_tx_date->subDays($overlap)->toDateString();
+
+            return max($from, $link->import_from_date?->toDateString() ?? $from);
         }
 
         return $link->import_from_date?->toDateString();

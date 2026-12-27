@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -43,6 +44,20 @@ class PluggyImportedTransaction extends Model
         ];
     }
 
+    /**
+     * Prontos para conferir: efetivados e de conta. Cartão ainda não concilia.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeToCheck(Builder $query): void
+    {
+        $query->where('inbox_status', 'pending')
+            ->where('pluggy_status', 'POSTED')
+            ->where('currency_code', 'BRL')
+            ->whereNull('review_reason')
+            ->whereNotNull('account_id');
+    }
+
     public function space(): BelongsTo
     {
         return $this->belongsTo(Space::class);
@@ -71,6 +86,22 @@ class PluggyImportedTransaction extends Model
     public function reconciledTransaction(): BelongsTo
     {
         return $this->belongsTo(ReconciledTransaction::class);
+    }
+
+    /** Quem pagou (entrada) ou quem recebeu (saída), quando o banco informa. */
+    public function counterpartyName(): ?string
+    {
+        $side = $this->type === 'credit' ? 'payer' : 'receiver';
+        $name = data_get($this->metadata_json, "paymentData.{$side}.name");
+
+        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+    }
+
+    public function paymentMethod(): ?string
+    {
+        $method = data_get($this->metadata_json, 'paymentData.paymentMethod');
+
+        return is_string($method) && trim($method) !== '' ? strtoupper(trim($method)) : null;
     }
 
     public function isEligibleForSettlement(): bool

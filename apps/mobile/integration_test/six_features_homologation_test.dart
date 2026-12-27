@@ -635,7 +635,7 @@ void main() {
     await capture('${prefix}_08_notifications_modal');
 
     // Valida a ação estrita de dispensar o aviso
-    final dismissButtons = find.byTooltip('Dispensar aviso');
+    final dismissButtons = find.text('Dispensar');
     expect(
       dismissButtons,
       findsWidgets,

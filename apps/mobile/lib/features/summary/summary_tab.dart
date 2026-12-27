@@ -126,11 +126,22 @@ class _SummaryTabState extends State<SummaryTab> {
             ? () => widget.onOpenTab(HomeTab.forecast)
             : null,
       ),
+      if (summary.bankToCheck > 0 &&
+          HomeTab.isAllowed(HomeTab.reconciliation, space))
+        BankCheckCard(
+          key: const ValueKey('summary-bank-check'),
+          count: summary.bankToCheck,
+          onOpen: () => widget.onOpenTab(HomeTab.reconciliation),
+        ),
       _Pair(
         first: alerts == null
             ? null
             : AttentionCard(
-                alerts: alerts,
+                // Os movimentos para conferir já têm cartão próprio.
+                alerts: [
+                  for (final alert in alerts)
+                    if (!alert.isBankToCheck) alert,
+                ],
                 overdueCount:
                     payables.overdueCount + summary.overdueInstallments,
                 obscure: obscure,
@@ -140,6 +151,8 @@ class _SummaryTabState extends State<SummaryTab> {
                   alert: alert,
                   onFallback: () =>
                       widget.onOpenTab(HomeTab.receivables, filter: 'overdue'),
+                  onOpenBankCheck: () =>
+                      widget.onOpenTab(HomeTab.reconciliation),
                 ),
                 onOpenAll: () async {
                   await widget.onOpenNotifications?.call();

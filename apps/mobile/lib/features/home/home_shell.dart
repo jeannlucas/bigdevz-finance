@@ -11,10 +11,12 @@ import '../alerts/alerts_repository.dart';
 import '../auth/auth_models.dart';
 import '../auth/profile_edit_dialog.dart';
 import '../auth/session_controller.dart';
+import '../device/device_controller.dart';
+import '../device/device_invites.dart';
 import '../payables/cards_screen.dart';
 import '../payables/payables_tab.dart';
 import '../planning/planning_screen.dart';
-import '../reconciliation/ofx_screen.dart';
+import '../reconciliation/bank_check_screen.dart';
 import '../settings/preferences_controller.dart';
 import '../settings/settings_screen.dart';
 import '../statement/statement_tab.dart';
@@ -44,6 +46,59 @@ class _HomeShellState extends State<HomeShell> {
   int? _unreadAlertsCount;
   int? _lastDataVersion;
   int? _lastSpaceId;
+  DeviceController? _device;
+  bool _inviting = false;
+
+  /// Contexto com o tema do espaço, para painéis abertos sem um toque na tela.
+  BuildContext? _themedContext;
+
+  @override
+  void initState() {
+    super.initState();
+    final device = _device = context.read<DeviceController?>();
+    final userId = context.read<SessionController>().user?.id;
+    if (device == null) return;
+    device.addListener(_onDeviceChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (userId != null) await device.refresh(userId);
+      _onDeviceChanged();
+    });
+  }
+
+  @override
+  void dispose() {
+    _device?.removeListener(_onDeviceChanged);
+    super.dispose();
+  }
+
+  /// Abre o que a notificação tocada pede ou oferece o convite que falta.
+  Future<void> _onDeviceChanged() async {
+    final device = _device;
+    if (device == null || !mounted) return;
+    final notice = device.takeNotice();
+    if (notice != null) return _openNotice(notice.kind, notice.spaceId);
+    if (_inviting || device.busy) return;
+    _inviting = true;
+    await showDeviceInvites(context, device);
+    _inviting = false;
+  }
+
+  Future<void> _openNotice(String kind, int spaceId) async {
+    final session = context.read<SessionController>();
+    final space = session.spaces.where((s) => s.id == spaceId).firstOrNull;
+    if (space != null) await session.selectSpace(space);
+    if (!mounted) return;
+    // Janelas abertas antes do toque ficariam por cima do aviso.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (kind == 'bank') {
+      return _select(HomeTab.reconciliation);
+    }
+    if (kind != 'due' && kind != 'connection') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openNotifications(_themedContext ?? context);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
 
   @override
   void didChangeDependencies() {
@@ -124,7 +179,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _screenFor(int tab, Space space) => switch (tab) {
     HomeTab.cards => CardsScreen(space: space),
     HomeTab.forecast => PlanningScreen(space: space),
-    HomeTab.reconciliation => OfxScreen(space: space),
+    HomeTab.reconciliation => BankCheckScreen(space: space),
     _ => const SettingsScreen(),
   };
 
@@ -219,6 +274,7 @@ class _HomeShellState extends State<HomeShell> {
         data: buildTheme(brightness, seed: seedForSpace(space.isPf)),
         child: Builder(
           builder: (context) {
+            _themedContext = context;
             if (isDesktop) {
               final compact = width < 1100;
               final menuWidth = compact

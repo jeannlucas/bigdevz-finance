@@ -12,6 +12,7 @@ class SpaceSummary {
     required this.accountsCount,
     required this.agreementsCount,
     required this.overdueInstallments,
+    this.bankToCheck = 0,
     this.receivableDueNext30DaysTotal,
     this.archivedAccountsCount = 0,
     this.payables = PayablesSummary.empty,
@@ -32,6 +33,7 @@ class SpaceSummary {
     accountsCount: json['accounts_count'] as int,
     agreementsCount: json['agreements_count'] as int,
     overdueInstallments: json['overdue_installments'] as int,
+    bankToCheck: json['bank_to_check_count'] as int? ?? 0,
     archivedAccountsCount: json['archived_accounts_count'] as int? ?? 0,
     payables: json['payables'] == null
         ? PayablesSummary.empty
@@ -58,6 +60,9 @@ class SpaceSummary {
   final int accountsCount;
   final int agreementsCount;
   final int overdueInstallments;
+
+  /// Movimentos do banco esperando conferência.
+  final int bankToCheck;
 
   /// Contas arquivadas: o saldo delas continua em [balance].
   final int archivedAccountsCount;

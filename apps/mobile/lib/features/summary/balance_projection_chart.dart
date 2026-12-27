@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/dates.dart';
@@ -30,7 +31,10 @@ class BalanceProjectionChart extends StatefulWidget {
 }
 
 class _BalanceProjectionChartState extends State<BalanceProjectionChart> {
-  static const _height = 96.0;
+  static const _height = 140.0;
+  static const _lineColors = [Color(0xFF38BDF8), Color(0xFF34D399)];
+  static const _lowColor = Color(0xFFFBBF24);
+  static const _dotBorder = Color(0xFF172554);
   static const _tooltipWidth = 150.0;
 
   int? _active;
@@ -42,6 +46,98 @@ class _BalanceProjectionChartState extends State<BalanceProjectionChart> {
   }
 
   void _clear() => setState(() => _active = null);
+
+  /// Um ponto por dia; a curva só suaviza o caminho entre eles.
+  Widget _chart(List<ProjectionPoint> points, int lowest) {
+    final values = [for (final point in points) point.balance.cents];
+    final low = values.reduce(math.min);
+    final high = values.reduce(math.max);
+    // Folga para a linha e os pontos não encostarem nas bordas.
+    final gap = math.max(1, high - low) * 0.18;
+    final active = _active;
+    final drops = values[lowest] < widget.current.cents;
+
+    FlDotPainter dot(Color color) => FlDotCirclePainter(
+      radius: 5,
+      color: color,
+      strokeWidth: 3,
+      strokeColor: _dotBorder,
+    );
+
+    return LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: (points.length - 1).toDouble(),
+        minY: low - gap,
+        maxY: high + gap,
+        lineTouchData: const LineTouchData(enabled: false),
+        titlesData: const FlTitlesData(show: false),
+        borderData: FlBorderData(show: false),
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          horizontalInterval: (high - low + gap * 2) / 4,
+          getDrawingHorizontalLine: (_) => const FlLine(
+            color: Colors.white12,
+            strokeWidth: 1,
+            dashArray: [4, 6],
+          ),
+        ),
+        extraLinesData: ExtraLinesData(
+          horizontalLines: [
+            // Linha do zero, só quando o saldo a cruza.
+            if (low < 0 && high > 0)
+              HorizontalLine(
+                y: 0,
+                color: _lowColor.withValues(alpha: 0.7),
+                strokeWidth: 1,
+              ),
+          ],
+          verticalLines: [
+            if (active != null)
+              VerticalLine(
+                x: active.toDouble(),
+                color: Colors.white54,
+                strokeWidth: 1,
+              ),
+          ],
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (final (index, cents) in values.indexed)
+                FlSpot(index.toDouble(), cents.toDouble()),
+            ],
+            isCurved: true,
+            curveSmoothness: 0.3,
+            preventCurveOverShooting: true,
+            isStrokeCapRound: true,
+            barWidth: 3,
+            gradient: const LinearGradient(colors: _lineColors),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  _lineColors.last.withValues(alpha: 0.35),
+                  _lineColors.last.withValues(alpha: 0),
+                ],
+              ),
+            ),
+            dotData: FlDotData(
+              checkToShowDot: (spot, _) =>
+                  spot.x == active || (drops && spot.x == lowest),
+              getDotPainter: (spot, _, _, _) =>
+                  dot(drops && spot.x == lowest ? _lowColor : Colors.white),
+            ),
+          ),
+        ],
+      ),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,14 +176,7 @@ class _BalanceProjectionChartState extends State<BalanceProjectionChart> {
                       clipBehavior: Clip.none,
                       children: [
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _ProjectionPainter(
-                              current: widget.current.cents,
-                              values: [for (final p in points) p.balance.cents],
-                              lowest: points.indexOf(lowest),
-                              active: active,
-                            ),
-                          ),
+                          child: _chart(points, points.indexOf(lowest)),
                         ),
                         if (active != null)
                           Positioned(
@@ -156,109 +245,4 @@ class _Tooltip extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _ProjectionPainter extends CustomPainter {
-  const _ProjectionPainter({
-    required this.current,
-    required this.values,
-    required this.lowest,
-    required this.active,
-  });
-
-  final int current;
-  final List<int> values;
-  final int lowest;
-  final int? active;
-
-  static const _lowColor = Color(0xFFFBBF24);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var low = math.min(current, values.reduce(math.min));
-    var high = math.max(current, values.reduce(math.max));
-    if (low == high) {
-      low -= 1;
-      high += 1;
-    }
-    const inset = 8.0;
-    double x(int index) => size.width * index / (values.length - 1);
-    double y(int cents) =>
-        inset + (size.height - inset * 2) * (high - cents) / (high - low);
-
-    // Degraus: o saldo só muda no dia do vencimento.
-    final line = Path()..moveTo(0, y(current));
-    for (var i = 0; i < values.length; i++) {
-      line
-        ..lineTo(x(i), y(i == 0 ? current : values[i - 1]))
-        ..lineTo(x(i), y(values[i]));
-    }
-    final area = Path.from(line)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas
-      // Some antes da base: o eixo não começa no zero.
-      ..drawPath(
-        area,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: 0.18),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(Offset.zero & size),
-      )
-      ..drawPath(
-        line,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
-
-    // Linha do zero, só quando o saldo a cruza.
-    if (low < 0 && high > 0) {
-      canvas.drawLine(
-        Offset(0, y(0)),
-        Offset(size.width, y(0)),
-        Paint()
-          ..color = _lowColor.withValues(alpha: 0.7)
-          ..strokeWidth = 1,
-      );
-    }
-
-    final hovered = active;
-    if (hovered != null) {
-      canvas.drawLine(
-        Offset(x(hovered), 0),
-        Offset(x(hovered), size.height),
-        Paint()
-          ..color = Colors.white54
-          ..strokeWidth = 1,
-      );
-    }
-    void dot(int index, Color color) => canvas
-      ..drawCircle(
-        Offset(x(index), y(values[index])),
-        6,
-        Paint()..color = const Color(0xFF172554),
-      )
-      ..drawCircle(
-        Offset(x(index), y(values[index])),
-        4,
-        Paint()..color = color,
-      );
-    if (values[lowest] < current) dot(lowest, _lowColor);
-    if (hovered != null) dot(hovered, Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ProjectionPainter old) =>
-      old.active != active || old.current != current || old.values != values;
 }

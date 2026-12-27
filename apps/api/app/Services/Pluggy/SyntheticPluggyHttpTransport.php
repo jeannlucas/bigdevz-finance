@@ -9,80 +9,89 @@ namespace App\Services\Pluggy;
  */
 class SyntheticPluggyHttpTransport implements PluggyHttpTransportInterface
 {
-    public function request(string $method, string $url, array $headers = [], array $payload = []): array
-    {
+    private const PAGE_SIZE = 100;
+
+    private const NAMES = ['Ana Souza', 'Mercado Bom Preço', 'João da Silva', 'Oficina Central', 'Padaria Aurora', 'Carlos Lima', 'Clínica Vida'];
+
+    public function request(
+        string $method,
+        string $url,
+        array $headers = [],
+        array $query = [],
+        ?array $jsonBody = null,
+        int $timeoutSeconds = 15,
+    ): array {
         if (str_ends_with($url, '/auth')) {
-            return [
-                'status' => 200,
-                'body' => ['apiKey' => 'synthetic-api-key'],
-            ];
+            return $this->json(200, ['apiKey' => 'synthetic-api-key']);
         }
 
         if (preg_match('#/items/([^/?]+)$#', $url, $m)) {
-            return [
-                'status' => 200,
-                'body' => [
-                    'id' => $m[1],
-                    'connector' => ['id' => 201, 'name' => 'Mercado Pago'],
-                    'status' => 'UPDATED',
-                    'lastUpdatedAt' => now()->toIso8601String(),
-                ],
-            ];
+            return $this->json(200, [
+                'id' => $m[1],
+                'connector' => ['id' => 201, 'name' => 'Mercado Pago'],
+                'status' => 'UPDATED',
+                'lastUpdatedAt' => now()->toIso8601String(),
+            ]);
         }
 
         if (str_contains($url, '/accounts')) {
-            return [
-                'status' => 200,
-                'body' => [
-                    'results' => [
-                        [
-                            'id' => 'syn-mp-checking',
-                            'type' => 'BANK',
-                            'subtype' => 'CHECKING_ACCOUNT',
-                            'name' => 'Mercado Pago Conta Corrente',
-                            'balance' => 4520.75,
-                            'currencyCode' => 'BRL',
-                        ],
-                        [
-                            'id' => 'syn-mp-credit',
-                            'type' => 'CREDIT',
-                            'subtype' => 'CREDIT_CARD',
-                            'name' => 'Mercado Pago Cartão de Crédito',
-                            'balance' => 1280.40,
-                            'currencyCode' => 'BRL',
-                        ],
+            return $this->json(200, [
+                'results' => [
+                    [
+                        'id' => 'syn-mp-checking',
+                        'type' => 'BANK',
+                        'subtype' => 'CHECKING_ACCOUNT',
+                        'name' => 'Mercado Pago Conta Corrente',
+                        'balance' => 4520.75,
+                        'currencyCode' => 'BRL',
+                    ],
+                    [
+                        'id' => 'syn-mp-credit',
+                        'type' => 'CREDIT',
+                        'subtype' => 'CREDIT_CARD',
+                        'name' => 'Mercado Pago Cartão de Crédito',
+                        'balance' => 1280.40,
+                        'currencyCode' => 'BRL',
                     ],
                 ],
-            ];
+            ]);
         }
 
-        if (str_contains($url, '/transactions')) {
-            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        if (str_ends_with($url, '/v2/transactions')) {
             $accountId = (string) ($query['accountId'] ?? '');
-            $page = max(1, (int) ($query['page'] ?? 1));
-            $pageSize = max(1, min(100, (int) ($query['pageSize'] ?? 100)));
+            $offset = max(0, (int) ($query['after'] ?? 0));
 
             $all = $accountId === 'syn-mp-credit'
                 ? $this->creditTransactions()
                 : $this->checkingTransactions();
+            $from = (string) ($query['dateFrom'] ?? '');
+            if ($from !== '') {
+                $all = array_values(array_filter($all, static fn (array $row): bool => substr($row['date'], 0, 10) >= $from));
+            }
+            $nextOffset = $offset + self::PAGE_SIZE;
 
-            $total = count($all);
-            $totalPages = (int) ceil($total / $pageSize);
-            $offset = ($page - 1) * $pageSize;
-            $slice = array_slice($all, $offset, $pageSize);
-
-            return [
-                'status' => 200,
-                'body' => [
-                    'page' => $page,
-                    'total' => $total,
-                    'totalPages' => $totalPages,
-                    'results' => $slice,
-                ],
-            ];
+            return $this->json(200, [
+                'results' => array_slice($all, $offset, self::PAGE_SIZE),
+                'next' => $nextOffset < count($all)
+                    ? '?'.http_build_query(['accountId' => $accountId, 'after' => (string) $nextOffset])
+                    : null,
+            ]);
         }
 
-        return ['status' => 404, 'body' => ['message' => 'Not found']];
+        return $this->json(404, ['message' => 'Not found']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array{status: int, headers: array<string, string>, body: string}
+     */
+    private function json(int $status, array $body): array
+    {
+        return [
+            'status' => $status,
+            'headers' => [],
+            'body' => json_encode($body, JSON_THROW_ON_ERROR),
+        ];
     }
 
     /**
@@ -103,6 +112,11 @@ class SyntheticPluggyHttpTransport implements PluggyHttpTransportInterface
                 'status' => 'POSTED',
                 'type' => $isCredit ? 'CREDIT' : 'DEBIT',
                 'currencyCode' => 'BRL',
+                // Nem todo banco informa o nome: um terço vem sem.
+                'paymentData' => $i % 3 === 0 ? null : [
+                    'paymentMethod' => 'PIX',
+                    ($isCredit ? 'payer' : 'receiver') => ['name' => self::NAMES[$i % count(self::NAMES)]],
+                ],
             ];
         }
 

@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * CP-01.0.1 — Baseline Financeiro Integrado V2
- * Exercita Models, Actions reais, PostgreSQL descartável, OFX, períodos fechados e isolamento multi-tenant.
+ * Exercita Models, Actions reais, PostgreSQL descartável, períodos fechados e isolamento multi-tenant.
  */
 class IntegratedFinancialBaselineTest extends TestCase
 {
@@ -114,16 +114,6 @@ class IntegratedFinancialBaselineTest extends TestCase
                 'description' => 'Aporte PJ',
             ])
             ->assertCreated();
-
-        // Cenário E: Conciliação OFX real (POST /ofx/parse e registro histórico)
-        $ofxPayload = "OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261115<TRNAMT>-150.00<FITID>FITID-BASE-001<MEMO>TAXA</STMTTRN></BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>";
-        $this->actingAs($userA)
-            ->postJson("/api/spaces/{$pfA->id}/ofx/parse", [
-                'account_id' => $accPf->id,
-                'ofx_content' => $ofxPayload,
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.transactions.0.fitid', 'FITID-BASE-001');
 
         // Cenário G: Isolamento multi-tenant (Usuário B não acessa PF de A)
         $this->actingAs($userB)

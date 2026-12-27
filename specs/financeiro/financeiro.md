@@ -155,7 +155,7 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
   - O sistema suporta estados visuais de carregamento, vazio (sem movimentações no horizonte) e erro de rede.
   - A exportação dos dados projetados (ex.: CSV estruturado) é protegida por permissão (`export_data`), bloqueando operadores rotineiros com HTTP 403.
 
-- **AC-FIN-023 [Conciliação Bancária OFX com Deduplicação e Confirmação Humana]:**
+- **AC-FIN-023 [DESCONTINUADO em 2026-12-26: OFX removido a pedido do proprietário; substituído por `specs/meu-pluggy/`] [Conciliação Bancária OFX com Deduplicação e Confirmação Humana]:**
   - Importação de arquivos de extrato bancário no padrão OFX (suporte a tags abertas e fechadas em SGML 1.02 e XML 2.0) sem consumo de bibliotecas ou dependências externas não homologadas.
   - Prévia estruturada dos lançamentos antes de qualquer persistência contábil, exibindo data, descrição, valor (crédito/débito) e identificador único (`FITID`).
   - Algoritmo de sugestão automática de correspondência (*fuzzy match*) por valor monetário exato e proximidade de data de vencimento (+/- 7 dias) contra contas a pagar em aberto e parcelas de recebíveis ativas.

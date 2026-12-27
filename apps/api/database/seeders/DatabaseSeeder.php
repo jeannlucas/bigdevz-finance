@@ -38,6 +38,8 @@ class DatabaseSeeder extends Seeder
             $user->update(['name' => 'Jeann Lucas']);
         }
 
+        $user->forceFill(['is_owner' => true])->save();
+
         $pf = $user->spaces()->where('kind', 'PF')->firstOrFail();
         $pj = $user->spaces()->where('kind', 'PJ')->firstOrFail();
 

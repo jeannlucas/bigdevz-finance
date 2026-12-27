@@ -1,4 +1,5 @@
 import 'package:bigdevz_finance/core/api_client.dart';
+import 'package:bigdevz_finance/core/dates.dart';
 import 'package:bigdevz_finance/features/integrations/data/pluggy_models.dart';
 import 'package:bigdevz_finance/features/integrations/data/pluggy_repository.dart';
 import 'package:bigdevz_finance/features/integrations/presentation/external_link_opener.dart';
@@ -50,6 +51,10 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
   String? _localTargetsError;
   final Map<String, int> _selectedLocalAccountIds = {};
   PluggySyncLogSummary? _initialSyncLog;
+
+  /// Contas criadas aqui: o saldo inicial delas vem do banco.
+  final Set<int> _newAccountIds = {};
+  _ImportPeriod _period = _ImportPeriod.month;
 
   @override
   void initState() {
@@ -184,6 +189,9 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
               'space_id': widget.activeSpaceId,
               if (!isCredit) 'account_id': selectedId,
               if (isCredit) 'card_id': selectedId,
+              'import_from_date': _period.from(DateTime.now()),
+              if (!isCredit && _newAccountIds.contains(selectedId))
+                'set_opening_balance': true,
             };
           })
           .toList();
@@ -347,42 +355,45 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          TextFormField(
-            controller: _clientIdController,
-            enabled: !_busy,
-            decoration: const InputDecoration(
-              labelText: 'Client ID',
-              helperText: 'Disponível no painel de desenvolvedor Pluggy.',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Informe o Client ID.' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _clientSecretController,
-            enabled: !_busy,
-            obscureText: _obscureSecret,
-            decoration: InputDecoration(
-              labelText: 'Client Secret',
-              helperText: 'Chave privada da sua aplicação Pluggy. Mantida criptografada no servidor.',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscureSecret = !_obscureSecret),
-                icon: Icon(
-                  _obscureSecret
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-                tooltip: _obscureSecret ? 'Mostrar' : 'Ocultar',
+          if (!widget.hasExistingConnection) ...[
+            TextFormField(
+              controller: _clientIdController,
+              enabled: !_busy,
+              decoration: const InputDecoration(
+                labelText: 'Client ID',
+                helperText: 'Disponível no painel de desenvolvedor Pluggy.',
+                border: OutlineInputBorder(),
               ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Informe o Client ID.'
+                  : null,
             ),
-            validator: (v) => (v == null || v.trim().isEmpty)
-                ? 'Informe o Client Secret.'
-                : null,
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _clientSecretController,
+              enabled: !_busy,
+              obscureText: _obscureSecret,
+              decoration: InputDecoration(
+                labelText: 'Client Secret',
+                helperText: 'Chave privada da sua aplicação Pluggy. Mantida criptografada no servidor.',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  onPressed: () =>
+                      setState(() => _obscureSecret = !_obscureSecret),
+                  icon: Icon(
+                    _obscureSecret
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  tooltip: _obscureSecret ? 'Mostrar' : 'Ocultar',
+                ),
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Informe o Client Secret.'
+                  : null,
+            ),
+            const SizedBox(height: 16),
+          ],
           TextFormField(
             controller: _itemIdController,
             enabled: !_busy,
@@ -497,8 +508,9 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
                     '/spaces/${widget.activeSpaceId}/accounts',
                     {
                       'name': name,
-                      'type': 'checking',
+                      // O valor real chega do banco na primeira importação.
                       'opening_balance': '0.00',
+                      'opening_balance_date': toApiDate(DateTime.now()),
                     },
                   );
                 }
@@ -528,6 +540,7 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
       if (createdId is int) {
         setState(() {
           _selectedLocalAccountIds[pluggyAccountId] = createdId;
+          if (!isCredit) _newAccountIds.add(createdId);
         });
       }
     }
@@ -594,7 +607,9 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
                     ),
                     title: Text(acc.name),
                     subtitle: Text(
-                      '${isCredit ? 'Cartão de crédito' : 'Conta bancária'} · ${acc.currencyCode}',
+                      isCredit || acc.balance == null
+                          ? (isCredit ? 'Cartão de crédito' : 'Conta bancária')
+                          : 'Saldo no banco: ${acc.balance!.brl}',
                     ),
                   ),
                   if (selected)
@@ -725,6 +740,34 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
         if (_selectedAccountIds.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
+            'Trazer movimentos de quando?',
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final period in _ImportPeriod.values)
+                ChoiceChip(
+                  label: Text(period.label),
+                  selected: period == _period,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() => _period = period),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Conta criada agora começa com o saldo do banco nessa data. '
+            'Conta que já existe só recebe movimentos a partir da abertura dela.',
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
             'Resumo: ${_selectedAccountIds.length} conta(s)/cartão(ões) selecionado(s) para $_spaceDisplay.',
             style: textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -840,7 +883,7 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
             style: textTheme.bodyMedium,
           ),
           Text(
-            'Pendentes: ${log.pendingCount} · Em revisão: ${log.reviewCount}',
+            'Falta conferir cada uma para entrar no Finance.',
             style: textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -864,7 +907,7 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
                 );
               },
               icon: const Icon(Icons.inbox_outlined),
-              label: const Text('Ver movimentações'),
+              label: const Text('Conferir agora'),
             ),
             OutlinedButton(
               onPressed: () => Navigator.pop(context),
@@ -879,6 +922,24 @@ class _PluggyWizardScreenState extends State<PluggyWizardScreen> {
       ],
     );
   }
+}
+
+enum _ImportPeriod {
+  today('Só de hoje em diante'),
+  week('Últimos 7 dias'),
+  month('Desde o início do mês'),
+  days30('Últimos 30 dias');
+
+  const _ImportPeriod(this.label);
+
+  final String label;
+
+  String from(DateTime now) => toApiDate(switch (this) {
+    today => now,
+    week => DateTime(now.year, now.month, now.day - 7),
+    month => DateTime(now.year, now.month),
+    days30 => DateTime(now.year, now.month, now.day - 30),
+  });
 }
 
 class _WizardProgressHeader extends StatelessWidget {

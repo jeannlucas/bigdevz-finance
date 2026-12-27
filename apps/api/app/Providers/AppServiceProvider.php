@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -43,6 +45,12 @@ class AppServiceProvider extends ServiceProvider
                 ], [
                     'expiresInMinutes' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
                 ]);
+        });
+
+        Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid): bool {
+            $idle = $token->getAttribute('idle_minutes') ?? config('finance.session.app_idle_minutes');
+
+            return $isValid && ($token->last_used_at ?? $token->created_at)->gt(now()->subMinutes((int) $idle));
         });
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)

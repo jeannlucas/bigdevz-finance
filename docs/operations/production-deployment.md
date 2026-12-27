@@ -90,6 +90,31 @@ Etapas executadas automaticamente:
 
 ---
 
+### 3.3. Pendências da próxima publicação (anotado em 2026-12-26)
+
+O proprietário pediu que estes passos sejam feitos **assim que o deploy terminar**, sem depender de ele lembrar. Eles só valem depois de um deploy autorizado. Risque cada item quando concluir.
+
+**Antes do deploy**
+
+- [ ] Rodar `scripts/check.sh` completo.
+- [ ] Conferir se as variáveis `PLUGGY_*` chegam aos containers `api` e `scheduler`; elas não aparecem em `docker-compose.production.yml`.
+
+**Logo após o deploy**
+
+- [ ] **Definir o dono**, uma única vez, com o e-mail que o proprietário usa para entrar em produção (confirmar com ele):
+
+  ```bash
+  docker exec finance-prod-api-1 php artisan user:owner <email-do-dono>
+  ```
+
+  Conferir: "Dono definido." e, na conta dele, Configurações > Pessoas com acesso.
+- [ ] **Proteções do site:** importar `infra/caddy/security-headers.caddy` no bloco de `finance.bigdevz.com`, validar com `caddy validate`, recarregar e conferir com `curl -sI https://finance.bigdevz.com/`. Altera o Caddy da VPS, compartilhado com outros sites: mostrar a mudança antes.
+- [ ] **Recuperação de senha:** testar se o e-mail chega, porque os convidados dependem dele.
+- [ ] **Celular real:** instalar o app, receber uma notificação e tocar nela.
+- [ ] **Ícones:** o proprietário usa "Revisar ícones" em Categorias.
+
+---
+
 ## 4. Política de Rollback e Recuperação
 
 Em caso de falha pós-deploy:

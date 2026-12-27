@@ -85,9 +85,13 @@ class PluggyApiClient
         $query = [
             'accountId' => $accountId,
         ];
+        if ($from !== null) {
+            $query['dateFrom'] = $from;
+        }
 
-        if ($cursor !== null && $cursor !== '') {
-            $query['after'] = $cursor;
+        $after = $this->extractCursor($cursor);
+        if ($after !== null) {
+            $query['after'] = $after;
         }
 
         $response = $this->requestWithRetry('GET', $this->url('/v2/transactions'), [
@@ -95,12 +99,35 @@ class PluggyApiClient
         ], $query);
 
         $data = $this->decodeJson($response['body']);
-        $nextCursor = $data['nextCursor'] ?? $data['next'] ?? null;
+        $nextCursor = $data['next'] ?? $data['nextCursor'] ?? null;
 
         return [
             'results' => is_array($data['results'] ?? null) ? $data['results'] : [],
-            'nextCursor' => is_string($nextCursor) && $nextCursor !== '' ? $nextCursor : null,
+            'nextCursor' => $this->extractCursor($nextCursor),
         ];
+    }
+
+    /**
+     * A Pluggy devolve `next` como query string pronta ("?accountId=...&after=...").
+     * Só o valor de `after` pode ser reenviado como cursor.
+     */
+    private function extractCursor(mixed $next): ?string
+    {
+        if (! is_string($next) || $next === '') {
+            return null;
+        }
+
+        if (! str_starts_with($next, '?')) {
+            return $next;
+        }
+
+        parse_str(substr($next, 1), $parameters);
+        $after = $parameters['after'] ?? null;
+        if (! is_string($after) || $after === '') {
+            throw new RuntimeException('Cursor de paginação inválido na resposta da API Pluggy.');
+        }
+
+        return $after;
     }
 
     /**

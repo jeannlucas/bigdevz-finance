@@ -49,5 +49,7 @@ return [
     'max_items_per_user' => (int) env('PLUGGY_MAX_ITEMS_PER_USER', 5),
     'sync_interval_hours' => (int) env('PLUGGY_SYNC_INTERVAL_HOURS', 6),
     'manual_sync_cooldown_seconds' => (int) env('PLUGGY_MANUAL_SYNC_COOLDOWN_SECONDS', 300),
-    'incremental_overlap_days' => (int) env('PLUGGY_INCREMENTAL_OVERLAP_DAYS', 3),
+    // Folga larga: se o banco ficar dias sem atualizar no Meu Pluggy, nada se perde.
+    // Repetidos são descartados pelo identificador da transação.
+    'incremental_overlap_days' => (int) env('PLUGGY_INCREMENTAL_OVERLAP_DAYS', 30),
 ];

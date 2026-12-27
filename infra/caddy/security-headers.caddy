@@ -1,0 +1,13 @@
+# Proteções do site em produção. No bloco de finance.bigdevz.com do Caddyfile:
+#   import /caminho/security-headers.caddy
+# A política de conteúdo (CSP) já vai no index.html; aqui ficam as que só
+# funcionam como cabeçalho.
+header {
+	Strict-Transport-Security "max-age=31536000"
+	Content-Security-Policy "frame-ancestors 'none'"
+	X-Frame-Options "DENY"
+	X-Content-Type-Options "nosniff"
+	Referrer-Policy "no-referrer"
+	Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	-X-Powered-By
+}

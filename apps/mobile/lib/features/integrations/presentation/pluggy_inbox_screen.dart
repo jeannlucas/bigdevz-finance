@@ -1,8 +1,17 @@
-import 'package:bigdevz_finance/core/api_client.dart';
-import 'package:bigdevz_finance/features/integrations/data/pluggy_models.dart';
-import 'package:bigdevz_finance/features/integrations/data/pluggy_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/api_client.dart';
+import '../../../core/dates.dart';
+import '../../../core/money.dart';
+import '../../../core/text_formatters.dart';
+import '../../../ui/app_tokens.dart';
+import '../../auth/session_controller.dart';
+import '../data/pluggy_models.dart';
+import '../data/pluggy_repository.dart';
+import 'pluggy_decision_dialog.dart';
+
+/// Fila do que chegou do banco: a pessoa confirma, corrige ou ignora cada item.
 class PluggyInboxScreen extends StatefulWidget {
   const PluggyInboxScreen({
     super.key,
@@ -18,320 +27,720 @@ class PluggyInboxScreen extends StatefulWidget {
 }
 
 class _PluggyInboxScreenState extends State<PluggyInboxScreen> {
-  late final PluggyRepository _repo;
-  String _selectedStatus = 'pending';
-  String _typeFilter = 'all';
-  String _searchQuery = '';
+  /// Múltiplo de 2 e de 3: a última linha da grade sai completa.
+  static const _pageSize = 60;
+  static const _maxItems = 480;
+  static const _toCheck = 'to_check=1';
+
+  late final PluggyRepository _repo = PluggyRepository(widget.apiClient);
+  String _filter = _toCheck;
+  int _limit = _pageSize;
+
+  /// Banco escolhido; nulo mostra todos.
+  int? _accountId;
   bool _loading = true;
-  int? _busyTxId;
+  int? _busyId;
   String? _error;
-  List<PluggyImportedTxItem> _items = [];
-  Map<String, int> _summary = const {};
+  PluggyInbox? _inbox;
+
+  /// Respostas atrasadas de um filtro anterior são descartadas.
+  int _ticket = 0;
 
   @override
   void initState() {
     super.initState();
-    _repo = PluggyRepository(widget.apiClient);
     _load();
   }
 
   Future<void> _load() async {
+    final ticket = ++_ticket;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await _repo.fetchInbox(
+      final inbox = await _repo.fetchInbox(
         widget.spaceId,
-        status: _selectedStatus,
+        filter: _filter,
+        limit: _limit,
+        accountId: _accountId,
       );
-      if (!mounted) return;
+      if (!mounted || ticket != _ticket) return;
       setState(() {
-        _summary = res.summary;
-        _items = res.items;
+        _inbox = inbox;
         _loading = false;
       });
-    } catch (e) {
-      if (!mounted) return;
+    } catch (error) {
+      if (!mounted || ticket != _ticket) return;
       setState(() {
-        _error = 'Não foi possível carregar as movimentações: $e';
+        _error = _message(error, 'Não foi possível carregar os movimentos.');
         _loading = false;
       });
     }
   }
 
-  Future<void> _reconcile(PluggyImportedTxItem tx) async {
-    setState(() => _busyTxId = tx.id);
+  String _message(Object error, String fallback) =>
+      error is ApiException ? error.message : fallback;
+
+  void _show(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _run(
+    PluggyImportedTxItem tx,
+    Future<void> Function() action,
+    String success,
+  ) async {
+    setState(() => _busyId = tx.id);
     try {
-      await _repo.reconcileTransaction(
-        widget.spaceId,
-        tx.id,
-        action: 'create_movement',
-      );
+      await action();
+      if (!mounted) return;
+      _show(success);
+      // Saldo e avisos das outras telas dependem do que foi confirmado.
+      Provider.of<SessionController?>(context, listen: false)?.dataChanged();
       await _load();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lançamento criado e movimentação conciliada.'),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Não foi possível conciliar: $e')));
+    } catch (error) {
+      if (mounted) _show(_message(error, 'Não foi possível salvar.'));
     } finally {
-      if (mounted) setState(() => _busyTxId = null);
+      if (mounted) setState(() => _busyId = null);
     }
   }
 
-  Future<void> _ignore(PluggyImportedTxItem tx) async {
-    setState(() => _busyTxId = tx.id);
-    try {
-      await _repo.ignoreTransaction(widget.spaceId, tx.id);
-      await _load();
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Movimentação ignorada.')));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Não foi possível ignorar: $e')));
-    } finally {
-      if (mounted) setState(() => _busyTxId = null);
-    }
+  Future<void> _decide(PluggyImportedTxItem tx) async {
+    final decision = await showPluggyDecisionDialog(
+      context,
+      repository: _repo,
+      spaceId: widget.spaceId,
+      transaction: tx,
+    );
+    if (decision == null || !mounted) return;
+    final target = decision.target;
+    await _run(
+      tx,
+      () => target != null
+          ? _repo.settle(widget.spaceId, tx.id, target)
+          : _repo.createMovement(
+              widget.spaceId,
+              tx.id,
+              name: decision.name,
+              categoryId: decision.categoryId,
+            ),
+      target != null ? 'Conta baixada.' : 'Lançamento criado.',
+    );
   }
 
-  String _formatDate(String iso) {
-    final datePart = iso.length >= 10 ? iso.substring(0, 10) : iso;
-    final parts = datePart.split('-');
-    if (parts.length == 3 &&
-        parts[0].length == 4 &&
-        parts[1].length == 2 &&
-        parts[2].length == 2) {
-      return '${parts[2]}/${parts[1]}/${parts[0]}';
-    }
-    return iso;
+  void _select(String filter) {
+    if (filter == _filter) return;
+    _filter = filter;
+    _limit = _pageSize;
+    _load();
   }
 
-  String _formatAmount(PluggyImportedTxItem tx) {
-    final clean = tx.rawAmountText.replaceFirst('-', '').trim();
-    final formatted = clean.replaceAll('.', ',');
-    final prefix = tx.type == 'credit' ? '+' : '-';
-    return '$prefix R\$ $formatted';
-  }
-
-  String _formatStatus(String status) {
-    switch (status.toUpperCase()) {
-      case 'POSTED':
-        return 'Efetivada';
-      case 'PENDING':
-        return 'Aguardando efetivação';
-      default:
-        return status;
-    }
-  }
-
-  List<PluggyImportedTxItem> get _filteredItems {
-    return _items.where((tx) {
-      if (_typeFilter != 'all' && tx.type != _typeFilter) return false;
-      if (_searchQuery.isNotEmpty &&
-          !tx.description.toLowerCase().contains(_searchQuery.toLowerCase())) {
-        return false;
-      }
-      return true;
-    }).toList();
+  /// Tocar de novo no banco escolhido volta a mostrar todos.
+  void _selectAccount(int? accountId) {
+    _accountId = accountId == _accountId ? null : accountId;
+    _limit = _pageSize;
+    _load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final items = _filteredItems;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Conciliação Meu Pluggy'),
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Atualizar',
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Conferir com o banco'),
+      actions: [
+        IconButton(
+          onPressed: _loading ? null : _load,
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Atualizar',
+        ),
+      ],
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1280),
+        child: LayoutBuilder(
+          builder: (context, constraints) => _body(
+            context,
+            columns: switch (constraints.maxWidth) {
+              >= 1000 => 3,
+              >= 660 => 2,
+              _ => 1,
+            },
           ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _body(BuildContext context, {required int columns}) {
+    final theme = Theme.of(context);
+    final inbox = _inbox;
+    final error = _error;
+    if (inbox == null) {
+      if (error == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(error, textAlign: TextAlign.center),
+            const SizedBox(height: AppTokens.p12),
+            OutlinedButton(
+              onPressed: _load,
+              child: const Text('Tentar de novo'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final (:summary, :items, :balances, :total) = inbox;
+    final selected = balances
+        .where((balance) => balance.accountId == _accountId)
+        .firstOrNull;
+    final toCheck = _accountId == null
+        ? summary['to_check_count'] ?? 0
+        : selected?.toCheck ?? 0;
+    final idle = _busyId == null && !_loading;
+    final cards = summary['card_count'] ?? 0;
+    final review = summary['review_count'] ?? 0;
+    final filters = [
+      (_toCheck, 'Para conferir ($toCheck)'),
+      if (cards > 0 || _filter == 'cards=1') ('cards=1', 'Cartão ($cards)'),
+      if (review > 0 || _filter == 'status=review')
+        ('status=review', 'Em revisão ($review)'),
+      ('status=reconciled', 'Conferidos'),
+      ('status=ignored', 'Ignorados'),
+    ];
+
+    final header = <Widget>[
+      // Altura fixa: a tela não pula a cada atualização.
+      SizedBox(
+        height: 4,
+        child: _loading ? const LinearProgressIndicator() : null,
+      ),
+      if (balances.isNotEmpty) ...[
+        if (balances.length > 1)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selected == null
+                      ? 'Toque em um banco para ver só ele.'
+                      : 'Mostrando só ${toFinancialUpper(selected.accountName)}.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (_accountId != null)
+                TextButton(
+                  onPressed: idle ? () => _selectAccount(null) : null,
+                  child: const Text('Ver todos'),
+                ),
+            ],
+          ),
+        _BankCards(
+          balances: balances,
+          columns: columns,
+          selectedId: _accountId,
+          onSelect: balances.length > 1 && idle ? _selectAccount : null,
+        ),
+      ],
+      Wrap(
+        spacing: AppTokens.p8,
+        runSpacing: AppTokens.p8,
+        children: [
+          for (final (value, label) in filters)
+            ChoiceChip(
+              label: Text(label),
+              selected: _filter == value,
+              onSelected: _busyId == null ? (_) => _select(value) : null,
+            ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                child: SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(
-                      value: 'pending',
-                      label: Text(
-                        'Pendentes (${_summary['pending_count'] ?? 0})',
-                      ),
-                    ),
-                    ButtonSegment(
-                      value: 'review',
-                      label: Text('Revisão (${_summary['review_count'] ?? 0})'),
-                    ),
-                    ButtonSegment(
-                      value: 'reconciled',
-                      label: Text(
-                        'Conciliadas (${_summary['reconciled_count'] ?? 0})',
-                      ),
-                    ),
-                    const ButtonSegment(
-                      value: 'ignored',
-                      label: Text('Ignoradas'),
-                    ),
-                  ],
-                  selected: {_selectedStatus},
-                  onSelectionChanged: (values) {
-                    setState(() => _selectedStatus = values.first);
-                    _load();
-                  },
-                ),
+      if (error != null)
+        Text(error, style: TextStyle(color: theme.colorScheme.error)),
+      if (_filter == 'cards=1')
+        const Text('A conferência das compras no cartão ainda não está pronta.')
+      else if (_filter == 'status=review')
+        const Text(
+          'Ainda não confirmados pelo banco ou em outra moeda. '
+          'Não entram no saldo.',
+        ),
+      if (items.isEmpty)
+        _filter == _toCheck
+            ? _AllDone(bank: selected?.accountName)
+            : const Padding(
+                padding: EdgeInsets.all(AppTokens.p24),
+                child: Text('Nada por aqui.', textAlign: TextAlign.center),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+    ];
+    final hasMore = total > items.length && _limit < _maxItems;
+
+    final names = {
+      for (final balance in balances) balance.accountId: balance.accountName,
+    };
+    final rows = (items.length / columns).ceil();
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(AppTokens.p16),
+      itemCount: header.length + rows + (hasMore ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: AppTokens.p12),
+      itemBuilder: (context, index) {
+        if (index < header.length) return header[index];
+        final row = index - header.length;
+        if (row == rows) {
+          return Center(
+            child: OutlinedButton(
+              onPressed: _loading
+                  ? null
+                  : () {
+                      _limit += _pageSize;
+                      _load();
+                    },
+              child: Text('Mostrar mais (faltam ${total - items.length})'),
+            ),
+          );
+        }
+        final line = items.skip(row * columns).take(columns);
+        return _GridRow(
+          columns: columns,
+          children: [
+            for (final tx in line)
+              _movement(
+                tx,
+                dense: columns == 1,
+                // Com um banco só, ou já escolhido, o nome seria repetição.
+                bank: balances.length > 1 && _accountId == null
+                    ? names[tx.accountId]
+                    : null,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _movement(
+    PluggyImportedTxItem tx, {
+    required bool dense,
+    String? bank,
+  }) {
+    final suggestion = tx.suggestion;
+    final idle = _busyId == null && !_loading;
+    return _MovementCard(
+      key: ValueKey(tx.id),
+      transaction: tx,
+      bank: bank,
+      dense: dense,
+      busy: _busyId == tx.id,
+      actions: _filter != _toCheck
+          ? null
+          : (
+              onConfirm: !idle
+                  ? null
+                  : suggestion == null
+                  ? () => _decide(tx)
+                  : () => _run(
+                      tx,
+                      () => _repo.settle(widget.spaceId, tx.id, suggestion),
+                      suggestion.type == 'movement'
+                          ? 'Conferido, sem lançar de novo.'
+                          : 'Conta baixada.',
+                    ),
+              onOther: idle ? () => _decide(tx) : null,
+              onIgnore: idle
+                  ? () => _run(
+                      tx,
+                      () => _repo.ignoreTransaction(widget.spaceId, tx.id),
+                      'Movimento ignorado.',
+                    )
+                  : null,
+            ),
+    );
+  }
+}
+
+/// Uma linha da grade, com cartões da mesma altura.
+class _GridRow extends StatelessWidget {
+  const _GridRow({required this.columns, required this.children});
+
+  final int columns;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => columns == 1
+      ? children.single
+      : IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var column = 0; column < columns; column++) ...[
+                if (column > 0) const SizedBox(width: AppTokens.p12),
+                Expanded(
+                  child: column < children.length
+                      ? children[column]
+                      : const SizedBox.shrink(),
                 ),
-                child: Row(
+              ],
+            ],
+          ),
+        );
+}
+
+typedef _MovementActions = ({
+  VoidCallback? onConfirm,
+  VoidCallback? onOther,
+  VoidCallback? onIgnore,
+});
+
+class _MovementCard extends StatelessWidget {
+  const _MovementCard({
+    super.key,
+    required this.transaction,
+    required this.bank,
+    required this.dense,
+    required this.busy,
+    required this.actions,
+  });
+
+  final PluggyImportedTxItem transaction;
+
+  /// Conta de onde veio, quando há mais de uma na lista.
+  final String? bank;
+
+  /// Lista de uma coluna, no celular: menos espaço entre as partes.
+  final bool dense;
+  final bool busy;
+
+  /// Nulo quando o item não está na fila de conferência.
+  final _MovementActions? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final tx = transaction;
+    final name = tx.counterpartyName;
+    final suggestion = tx.suggestion;
+    final actions = this.actions;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: EdgeInsets.all(dense ? AppTokens.p12 : AppTokens.p16),
+        child: Column(
+          // Na grade, os botões ficam alinhados na base dos cartões.
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Buscar por descrição...',
-                          prefixIcon: Icon(Icons.search_rounded),
-                          border: OutlineInputBorder(),
-                          isDense: true,
+                      child: Text(
+                        toFinancialUpper(name ?? tx.description),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                        onChanged: (v) =>
-                            setState(() => _searchQuery = v.trim()),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    DropdownButton<String>(
-                      value: _typeFilter,
-                      items: const [
-                        DropdownMenuItem(value: 'all', child: Text('Todas')),
-                        DropdownMenuItem(
-                          value: 'credit',
-                          child: Text('Entradas'),
-                        ),
-                        DropdownMenuItem(value: 'debit', child: Text('Saídas')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _typeFilter = v);
-                      },
+                    const SizedBox(width: AppTokens.p12),
+                    Text(
+                      '${tx.isCredit ? '+' : '-'} ${Money(tx.amountCents.abs()).brl}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: tx.isCredit
+                            ? (dark ? AppTokens.chartInDark : AppTokens.income)
+                            : theme.colorScheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 44),
-                              ),
-                              onPressed: _load,
-                              child: const Text('Tentar novamente'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : items.isEmpty
-                    ? const Center(
-                        child: Text('Nenhuma movimentação nesta fila.'),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final tx = items[index];
-                          final isBusy = _busyTxId == tx.id;
-                          final canReconcile =
-                              tx.inboxStatus == 'pending' &&
-                              tx.pluggyStatus == 'POSTED';
-                          final amountColor = tx.type == 'credit'
-                              ? Colors.green.shade700
-                              : scheme.error;
-
-                          return Card(
-                            elevation: 0,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: scheme.outlineVariant),
-                            ),
-                            child: ListTile(
-                              title: Text(tx.description),
-                              subtitle: Text(
-                                '${_formatDate(tx.postedAt)} • ${_formatStatus(tx.pluggyStatus)}'
-                                '${tx.originalCurrencyCode != null ? ' • Original: ${tx.originalRawAmountText} ${tx.originalCurrencyCode}' : ''}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _formatAmount(tx),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: amountColor,
-                                    ),
-                                  ),
-                                  if (isBusy) ...[
-                                    const SizedBox(width: 12),
-                                    const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  ] else if (canReconcile) ...[
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      tooltip: 'Criar lançamento e conciliar',
-                                      icon: const Icon(
-                                        Icons.check_circle_outline,
-                                      ),
-                                      onPressed: () => _reconcile(tx),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Ignorar',
-                                      icon: const Icon(
-                                        Icons.visibility_off_outlined,
-                                      ),
-                                      onPressed: () => _ignore(tx),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (tx.postedAt.length >= 10)
+                      formatDateBr(tx.postedAt.substring(0, 10)),
+                    ?tx.paymentMethod,
+                    if (name != null && tx.description.isNotEmpty)
+                      tx.description,
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted,
+                ),
+                if (bank != null) Text(toFinancialUpper(bank!), style: muted),
+                if (actions != null) ...[
+                  SizedBox(height: dense ? AppTokens.p4 : AppTokens.p12),
+                  Text(_question(suggestion)),
+                  SizedBox(height: dense ? AppTokens.p4 : AppTokens.p12),
+                ],
+              ],
+            ),
+            if (actions != null)
+              if (busy)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: AppTokens.p8,
+                  runSpacing: AppTokens.p8,
+                  children: [
+                    FilledButton(
+                      style: _compact,
+                      onPressed: actions.onConfirm,
+                      child: Text(switch (suggestion?.type) {
+                        null => 'Lançar',
+                        'movement' => 'É o mesmo',
+                        _ => 'Confirmar',
+                      }),
+                    ),
+                    if (suggestion != null)
+                      OutlinedButton(
+                        style: _compact,
+                        onPressed: actions.onOther,
+                        child: const Text('É outra coisa'),
                       ),
-              ),
+                    TextButton(
+                      style: _compact,
+                      onPressed: actions.onIgnore,
+                      child: const Text('Ignorar'),
+                    ),
+                  ],
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _compact = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+  );
+
+  static String _question(PluggyTarget? target) {
+    if (target == null) return 'Ainda não está no Finance.';
+    final date = formatDayMonth(target.dueDate);
+    final title = toFinancialUpper(target.title);
+    return switch (target.type) {
+      'movement' => 'Parece repetido: $title já foi lançado em $date.',
+      'payable' => 'Parece o pagamento de $title, que vence em $date.',
+      _ => 'Parece o recebimento de $title, que vence em $date.',
+    };
+  }
+}
+
+/// Um cartão por banco: quanto falta conferir e o saldo de cada lado.
+class _BankCards extends StatelessWidget {
+  const _BankCards({
+    required this.balances,
+    required this.columns,
+    required this.selectedId,
+    required this.onSelect,
+  });
+
+  final List<PluggyBalance> balances;
+  final int columns;
+  final int? selectedId;
+
+  /// Nulo quando não há o que escolher.
+  final ValueChanged<int>? onSelect;
+
+  Widget _card(PluggyBalance balance) => _BankCard(
+    key: ValueKey('bank-${balance.accountId}'),
+    balance: balance,
+    selected: balance.accountId == selectedId,
+    onTap: onSelect == null ? null : () => onSelect!(balance.accountId),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (balances.length == 1) return _card(balances.single);
+    if (columns == 1) {
+      // No celular os bancos correm para o lado e não empurram a lista.
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, balance) in balances.indexed) ...[
+                if (index > 0) const SizedBox(width: AppTokens.p8),
+                SizedBox(width: 280, child: _card(balance)),
+              ],
             ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (var start = 0; start < balances.length; start += columns) ...[
+          if (start > 0) const SizedBox(height: AppTokens.p12),
+          _GridRow(
+            columns: columns,
+            children: [
+              for (final balance in balances.skip(start).take(columns))
+                _card(balance),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BankCard extends StatelessWidget {
+  const _BankCard({
+    super.key,
+    required this.balance,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PluggyBalance balance;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bank = balance.bank;
+    final difference = balance.differenceCents;
+    Widget figure(String label, Money value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          value.brl,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        color: selected
+            ? scheme.primaryContainer.withValues(alpha: 0.35)
+            : null,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppTokens.p16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  toFinancialUpper(balance.accountName),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  balance.toCheck == 0
+                      ? 'Nada para conferir'
+                      : '${balance.toCheck} para conferir',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: balance.toCheck == 0
+                        ? scheme.onSurfaceVariant
+                        : scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: AppTokens.p8),
+                Wrap(
+                  spacing: AppTokens.p16,
+                  runSpacing: AppTokens.p8,
+                  children: [
+                    if (bank != null) figure('No banco', bank),
+                    figure('No Finance', balance.finance),
+                    if (difference == 0)
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle,
+                            size: 20,
+                            color: AppTokens.income,
+                          ),
+                          SizedBox(width: 6),
+                          Text('Saldos iguais'),
+                        ],
+                      )
+                    else if (difference != null)
+                      figure('Diferença', Money(difference)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _AllDone extends StatelessWidget {
+  const _AllDone({this.bank});
+
+  /// Banco escolhido, quando a lista não é de todos.
+  final String? bank;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 40),
+    child: Column(
+      children: [
+        const Icon(Icons.check_circle, color: AppTokens.income, size: 48),
+        const SizedBox(height: AppTokens.p12),
+        Text(
+          'Tudo certo',
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppTokens.p4),
+        Text(
+          bank == null
+              ? 'Nenhum movimento do banco para conferir.'
+              : 'Nenhum movimento de ${toFinancialUpper(bank!)} para conferir.',
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
 }

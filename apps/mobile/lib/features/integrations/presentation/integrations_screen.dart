@@ -63,18 +63,22 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
 
     setState(() => _syncing = true);
     try {
-      for (final item in items) {
-        await _repo.syncItem(item.id);
-      }
+      final logs = [for (final item in items) await _repo.syncItem(item.id)];
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Sincronização concluída.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(pluggyImportMessage(logs))));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Erro ao sincronizar: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is ApiException
+                ? e.message
+                : 'Não foi possível importar os dados agora.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -154,11 +158,11 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
       statusBg = scheme.surfaceContainerHighest;
       statusFg = scheme.onSurfaceVariant;
     } else if (_syncing) {
-      statusLabel = 'Sincronizando';
+      statusLabel = 'Importando';
       statusBg = scheme.primaryContainer;
       statusFg = scheme.onPrimaryContainer;
     } else if (connected && lastLog?.status == 'failed') {
-      statusLabel = 'Falha na sincronização';
+      statusLabel = 'Falha na importação';
       statusBg = scheme.errorContainer;
       statusFg = scheme.onErrorContainer;
     } else if (connected && totalLinks == 0) {
@@ -275,7 +279,7 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
                       text: 'Integração com cartões de crédito',
                     ),
                     const _BenefitItem(
-                      text: 'Sincronização periódica automática',
+                      text: 'Atualização automática a cada 24 horas',
                     ),
                     const _BenefitItem(
                       text: 'Conciliação financeira simplificada',
@@ -304,10 +308,19 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
                     if (lastLog != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Última sincronização: '
+                        'Última importação: '
                         '${lastLog.transactionsImported} importadas, '
                         '${lastLog.pendingCount} pendentes, '
                         '${lastLog.reviewCount} em revisão.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (connected) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        pluggyRefreshNotice,
                         style: textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -364,7 +377,7 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
                                     ),
                                   )
                                 : const Icon(Icons.sync),
-                            label: const Text('Sincronizar agora'),
+                            label: const Text('Importar agora'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () {

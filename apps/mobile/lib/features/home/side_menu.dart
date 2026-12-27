@@ -79,7 +79,7 @@ const List<HomeDestination> planningDestinations = [
     tab: HomeTab.reconciliation,
     icon: AppIcons.reconcile,
     label: 'Conferir com o banco',
-    hint: 'Compara com o extrato do banco',
+    hint: 'Confirme o que chegou do banco',
   ),
 ];
 
