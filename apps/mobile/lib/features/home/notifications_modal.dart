@@ -9,6 +9,7 @@ import '../alerts/alerts_repository.dart';
 import '../auth/session_controller.dart';
 import '../settings/preferences_controller.dart';
 import '../summary/summary.dart';
+import 'side_menu.dart';
 
 /// Abre o painel de notificações: ao lado no computador, tela cheia no celular.
 Future<void> showNotificationsModal(
@@ -135,6 +136,27 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
     } catch (_) {}
   }
 
+  Future<void> _markAllAsRead() async {
+    final session = context.read<SessionController>();
+    final space = session.activeSpace;
+    if (space == null) return;
+    try {
+      await context.read<AlertsRepository>().readAll(space.id);
+      if (!mounted) return;
+      setState(() {
+        _alerts = [for (final alert in _alerts) alert.copyWith(isRead: true)];
+      });
+      session.dataChanged();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível marcar como lidas. Tente novamente.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _dismiss(AlertItem item) async {
     SessionController? session;
     try {
@@ -153,9 +175,13 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
       });
       session?.dataChanged();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Aviso dispensado. O vencimento continua na agenda.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            item.isBank
+                ? 'Aviso dispensado.'
+                : 'Aviso dispensado. O vencimento continua na agenda.',
+          ),
+          duration: const Duration(seconds: 2),
         ),
       );
     } catch (_) {}
@@ -190,14 +216,17 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
       space: space,
       alert: alert,
       onFallback: () => widget.onNavigate(2, filter: 'overdue'),
+      onOpenBankCheck: () => widget.onNavigate(HomeTab.reconciliation),
     );
   }
 
   Widget _buildAlerts(ThemeData theme) {
+    final due = _alerts.where((alert) => !alert.isBank);
     final groups = [
-      ('Atrasadas', _alerts.where((alert) => alert.daysToDue < 0)),
-      ('Hoje', _alerts.where((alert) => alert.daysToDue == 0)),
-      ('Próximas', _alerts.where((alert) => alert.daysToDue > 0)),
+      ('Atrasadas', due.where((alert) => alert.daysToDue < 0)),
+      ('Hoje', due.where((alert) => alert.daysToDue == 0)),
+      ('Banco', _alerts.where((alert) => alert.isBank)),
+      ('Próximas', due.where((alert) => alert.daysToDue > 0)),
     ];
     final obscure =
         Provider.of<PreferencesController?>(context)?.obscureValues ?? false;
@@ -205,6 +234,17 @@ class _NotificationsPanelState extends State<_NotificationsPanel> {
     return ListView(
       padding: const EdgeInsets.only(bottom: AppTokens.p24),
       children: [
+        if (_alerts.where((alert) => !alert.isRead).length > 1)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8, right: 8),
+              child: TextButton(
+                onPressed: _markAllAsRead,
+                child: const Text('Marcar todas como lidas'),
+              ),
+            ),
+          ),
         for (final (title, alerts) in groups)
           if (alerts.isNotEmpty) ...[
             Padding(

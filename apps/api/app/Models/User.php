@@ -34,6 +34,12 @@ class User extends Authenticatable
         });
     }
 
+    /** Criada pelo dono e ainda não trocada pela pessoa. */
+    public function hasTemporaryPassword(): bool
+    {
+        return $this->temporary_password_expires_at !== null;
+    }
+
     /** @return HasMany<Space, $this> */
     public function ownedSpaces(): HasMany
     {
@@ -59,6 +65,10 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_owner' => 'boolean',
+            'temporary_password_expires_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'last_seen_at' => 'datetime',
         ];
     }
 }

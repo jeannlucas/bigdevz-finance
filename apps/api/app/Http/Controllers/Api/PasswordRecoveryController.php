@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Closure;
+use App\Rules\AccountPassword;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,15 +44,7 @@ class PasswordRecoveryController extends Controller
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
             'token' => ['required', 'string', 'size:64'],
-            'password' => ['bail', 'required', 'string', 'confirmed', function (
-                string $attribute, string $value, Closure $fail,
-            ): void {
-                if (mb_strlen($value) < 8 || preg_match('/\p{L}/u', $value) !== 1) {
-                    $fail('Use pelo menos 8 caracteres e inclua uma letra.');
-                } elseif (strlen($value) > 72 || str_contains($value, "\0")) {
-                    $fail('A senha deve ter até 72 bytes e não pode conter caracteres nulos.');
-                }
-            }],
+            'password' => ['bail', 'required', 'string', 'confirmed', new AccountPassword],
         ]);
 
         $user = DB::transaction(function () use ($data): ?User {
@@ -66,7 +58,10 @@ class PasswordRecoveryController extends Controller
 
             $data['email'] = $user->email;
             $status = Password::reset($data, function (User $account, string $password): void {
-                $account->forceFill(['password' => $password])->setRememberToken(Str::random(60));
+                $account->forceFill([
+                    'password' => $password,
+                    'temporary_password_expires_at' => null,
+                ])->setRememberToken(Str::random(60));
                 $account->save();
                 $account->tokens()->delete();
             });

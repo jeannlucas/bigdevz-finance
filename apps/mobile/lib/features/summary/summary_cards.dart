@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/dates.dart';
@@ -72,6 +75,53 @@ class _CardLink extends StatelessWidget {
     ),
     child: Text(label),
   );
+}
+
+/// Convite para conferir o que chegou do banco.
+class BankCheckCard extends StatelessWidget {
+  const BankCheckCard({super.key, required this.count, required this.onOpen});
+
+  final int count;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppTokens.p16),
+          child: Row(
+            children: [
+              AppIcon(AppIcons.reconcile, color: theme.colorScheme.primary),
+              const SizedBox(width: AppTokens.p12),
+              Expanded(
+                child: Text(
+                  count == 1
+                      ? '1 movimento do banco para conferir'
+                      : '$count movimentos do banco para conferir',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppTokens.p8),
+              Text(
+                'Conferir',
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// O que está atrasado ou vence nos próximos dias, com ação direta.
@@ -246,7 +296,8 @@ class _MonthBars extends StatelessWidget {
     required this.inColor,
   });
 
-  static const _height = 120.0;
+  static const _height = 150.0;
+  static const _labelHeight = 28.0;
 
   final List<MonthResult> months;
   final bool obscure;
@@ -255,81 +306,95 @@ class _MonthBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final peak = months.fold(
       1,
-      (top, m) => [
-        top,
-        m.inflow.cents,
-        m.outflow.cents,
-      ].reduce((a, b) => a > b ? a : b),
+      (top, m) => math.max(top, math.max(m.inflow.cents, m.outflow.cents)),
     );
 
-    Widget bar(Money value, Color color) {
-      final height = value.cents <= 0 ? 0.0 : _height * value.cents / peak;
-      return Container(
-        width: 14,
-        // Valor pequeno continua visível ao lado de um mês muito maior.
-        height: height > 0 && height < 2 ? 2 : height,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-        ),
-      );
-    }
+    BarChartRodData rod(Money value, Color color) => BarChartRodData(
+      // Valor pequeno continua visível ao lado de um mês muito maior.
+      toY: value.cents <= 0 ? 0 : math.max(value.cents.toDouble(), peak * 0.02),
+      width: 12,
+      borderRadius: BorderRadius.circular(6),
+      gradient: LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [color.withValues(alpha: 0.65), color],
+      ),
+      // Trilho claro: mês sem movimento não parece um buraco.
+      backDrawRodData: BackgroundBarChartRodData(
+        show: true,
+        toY: peak.toDouble(),
+        color: muted.withValues(alpha: 0.08),
+      ),
+    );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (final (index, month) in months.indexed)
-          Expanded(
-            child: Tooltip(
-              triggerMode: TooltipTriggerMode.tap,
-              message:
-                  '${monthName(int.parse(month.month.substring(5)))} de ${month.month.substring(0, 4)}\n'
-                  'Entrou ${_mask(month.inflow, obscure)}\n'
-                  'Saiu ${_mask(month.outflow, obscure)}\n'
-                  'Sobrou ${_mask(month.net, obscure)}',
-              child: Column(
-                children: [
-                  Container(
-                    height: _height,
-                    alignment: Alignment.bottomCenter,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      border: Border(
-                        bottom: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
+    return SizedBox(
+      height: _height,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            bottom: _labelHeight,
+            child: ExcludeSemantics(
+              child: BarChart(
+                BarChartData(
+                  minY: 0,
+                  maxY: peak.toDouble(),
+                  alignment: BarChartAlignment.spaceAround,
+                  barTouchData: const BarTouchData(enabled: false),
+                  titlesData: const FlTitlesData(show: false),
+                  gridData: const FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  barGroups: [
+                    for (final (index, month) in months.indexed)
+                      BarChartGroupData(
+                        x: index,
+                        barsSpace: 4,
+                        barRods: [
+                          rod(month.inflow, inColor),
+                          rod(month.outflow, AppTokens.chartOut),
+                        ],
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        bar(month.inflow, inColor),
-                        const SizedBox(width: 2),
-                        bar(month.outflow, AppTokens.chartOut),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    monthName(int.parse(month.month.substring(5)))
-                        .substring(0, 3),
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: 1.4),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: index == months.length - 1
-                          ? FontWeight.w700
-                          : null,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-      ],
+          // Detalhe do mês pelo mouse, pelo toque e pelo leitor de tela.
+          Row(
+            children: [
+              for (final (index, month) in months.indexed)
+                Expanded(
+                  child: Tooltip(
+                    triggerMode: TooltipTriggerMode.tap,
+                    message:
+                        '${monthName(int.parse(month.month.substring(5)))} de ${month.month.substring(0, 4)}\n'
+                        'Entrou ${_mask(month.inflow, obscure)}\n'
+                        'Saiu ${_mask(month.outflow, obscure)}\n'
+                        'Sobrou ${_mask(month.net, obscure)}',
+                    child: Container(
+                      color: Colors.transparent,
+                      alignment: Alignment.bottomCenter,
+                      child: Text(
+                        monthName(int.parse(month.month.substring(5)))
+                            .substring(0, 3),
+                        textScaler: MediaQuery.textScalerOf(context)
+                            .clamp(maxScaleFactor: 1.4),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: index == months.length - 1
+                              ? FontWeight.w700
+                              : null,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

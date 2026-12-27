@@ -24,6 +24,7 @@ class PluggyAccountLink extends Model
         'last_imported_tx_date',
         'last_cursor',
         'is_active',
+        'set_opening_balance',
     ];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class PluggyAccountLink extends Model
             'import_from_date' => 'date',
             'last_imported_tx_date' => 'date',
             'is_active' => 'boolean',
+            'set_opening_balance' => 'boolean',
         ];
     }
 

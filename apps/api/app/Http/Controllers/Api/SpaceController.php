@@ -7,6 +7,7 @@ use App\Actions\Spaces\SpaceOverview;
 use App\Domain\Receivables\Money;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SpaceResource;
+use App\Models\PluggyImportedTransaction;
 use App\Models\Space;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,6 +55,8 @@ class SpaceController extends Controller
             'receivable_remaining' => Money::sum($activeInstallments->map(fn ($item) => $item->remainingCents())),
             'receivable_due_next_30_days_total' => Money::sum($upcomingReceivables->map(fn ($item) => $item->remainingCents())),
             'overdue_installments' => $activeInstallments->filter(fn ($item) => $item->isOverdue())->count(),
+            // Movimentos do banco esperando a conferência da pessoa.
+            'bank_to_check_count' => PluggyImportedTransaction::where('space_id', $space->id)->toCheck()->count(),
             // A pagar: previsto, separado do saldo (obrigação não reduz saldo).
             'payables' => $this->payables($space, $today, $until),
             'categories_summary' => [

@@ -4,8 +4,10 @@ use App\Actions\Payables\GenerateObligations;
 use App\Jobs\SyncPluggyItemJob;
 use App\Models\PluggyItem;
 use App\Models\User;
+use App\Services\Push\PushReminders;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
@@ -41,20 +43,49 @@ Artisan::command('pluggy:sync-scheduled', function () {
         ->whereNull('revoked_at')
         ->whereHas('connection', fn ($q) => $q->whereNull('revoked_at'))
         ->where(function ($q) use ($cutoff): void {
-            $q->whereNull('last_sync_finished_at')
-                ->orWhere('last_sync_finished_at', '<=', $cutoff);
+            $q->whereNull('last_synced_at')
+                ->orWhere('last_synced_at', '<=', $cutoff);
         })
         ->get();
 
     foreach ($items as $item) {
-        SyncPluggyItemJob::dispatch($item->id, 'scheduled');
+        // Direto no agendador: não há processador de fila nos ambientes. O
+        // serviço registra a falha de um item sem interromper os demais.
+        SyncPluggyItemJob::dispatchSync($item->id, 'scheduled');
     }
 
-    $this->info("pluggy:sync-scheduled: {$items->count()} item(ns) enfileirado(s).");
-})->purpose('Enfileira sincronizações agendadas do Meu Pluggy BYOC');
+    $this->info("pluggy:sync-scheduled: {$items->count()} item(ns) processado(s).");
+})->purpose('Executa as sincronizações agendadas do Meu Pluggy BYOC');
 
 Schedule::command('pluggy:sync-scheduled')->hourly()->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/pluggy-sync-scheduled.log'));
+
+Artisan::command('notifications:send', function (PushReminders $reminders) {
+    $this->info('notifications:send: '.$reminders->run().' aviso(s) enviado(s).');
+})->purpose('Envia as notificações do dia aos aparelhos ativados');
+
+// Depois da importação do banco e nunca de madrugada.
+Schedule::command('notifications:send')->hourlyAt(10)
+    ->timezone(config('finance.timezone'))->between('8:00', '21:00')->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/notifications-send.log'));
+
+Artisan::command('user:owner {email}', function () {
+    $email = mb_strtolower(trim($this->argument('email')));
+    $owner = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+    if ($owner === null) {
+        $this->error('Usuário não encontrado.');
+
+        return 1;
+    }
+
+    DB::transaction(function () use ($owner): void {
+        User::query()->where('is_owner', true)->toBase()->update(['is_owner' => false]);
+        $owner->forceFill(['is_owner' => true])->save();
+    });
+    $this->info('Dono definido.');
+
+    return 0;
+})->purpose('Define quem pode liberar o acesso de outras pessoas');
 
 Artisan::command('user:create {email} {--name=} {--password=}', function () {
     $email = mb_strtolower(trim($this->argument('email')));

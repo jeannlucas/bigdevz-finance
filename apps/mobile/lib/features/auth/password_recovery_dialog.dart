@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../ui/widgets.dart';
+import 'password_rules.dart';
 import 'session_controller.dart';
 
 class PasswordRecoveryDialog extends StatefulWidget {
@@ -22,10 +23,6 @@ class PasswordRecoveryDialog extends StatefulWidget {
 }
 
 class _PasswordRecoveryDialogState extends State<PasswordRecoveryDialog> {
-  static const _passwordRequirement =
-      'Use pelo menos 8 caracteres e inclua uma letra.';
-  static final _letter = RegExp(r'\p{L}', unicode: true);
-
   final _form = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.initialEmail);
   final _password = TextEditingController();
@@ -121,21 +118,14 @@ class _PasswordRecoveryDialogState extends State<PasswordRecoveryDialog> {
                           controller: _password,
                           decoration: const InputDecoration(
                             labelText: 'Nova senha',
-                            helperText: _passwordRequirement,
+                            helperText: passwordRequirement,
                             helperMaxLines: 2,
                             errorMaxLines: 2,
                           ),
                           obscureText: true,
                           autofillHints: const [AutofillHints.newPassword],
                           textInputAction: TextInputAction.next,
-                          validator: (value) {
-                            final password = value ?? '';
-                            if (password.runes.length < 8 ||
-                                !_letter.hasMatch(password)) {
-                              return _passwordRequirement;
-                            }
-                            return null;
-                          },
+                          validator: validateNewPassword,
                         ),
                         const SizedBox(height: 12),
                         TextFormField(

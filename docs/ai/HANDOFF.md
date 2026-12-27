@@ -1,12 +1,60 @@
 # Handoff Operacional — BigDev.Z Finance
 
-> **Data/Hora:** 2026-11-25 12:05 (UTC-03:00)  
-> **Branch Atual:** `dev`  
-> **Worktree:** Raiz  
-> **Status:** CONCLUÍDO (HOMOLOGADO E IMPLANTADO EM PRODUÇÃO v2.2.0)
+> **Data/Hora:** 2026-12-26 (UTC-03:00)  
+> **Branch Atual:** `fix/pluggy-simulacao-local`  
+> **Worktree:** `.worktrees/fix-telas-web`  
+> **Status:** EM ANDAMENTO, só no ambiente local (produção segue na versão anterior)
 
 ---
 
+
+## CONTINUAR DAQUI (passagem de 2026-12-26)
+
+**Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `fix/pluggy-simulacao-local`, criada da `dev` local. O trabalho está commitado nesta branch, só no Mac: sem merge na `dev` e sem push. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
+
+**Autorizações:** o proprietário autorizou só este commit. Merge na `dev`, push, deploy e novos commits dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
+
+**Ambiente local**
+- Grupo Docker `finance-dev` (API em `127.0.0.1:8000`). Religar: `docker start finance-postgres-dev finance-api-dev finance-scheduler-dev`.
+- Só se precisar recriar os containers: `.local-dev/recriar-demo.sh`. A pasta `.local-dev` fica fora do Git e nunca deve ser commitada. A chave de demonstração muda na primeira vez: a conexão simulada do banco e as notificações locais precisam ser refeitas; os lançamentos continuam.
+- App, em `apps/mobile`: `flutter build web --dart-define=API_BASE_URL=http://127.0.0.1:8000/api` e depois `python3 -m http.server 8095 --bind 127.0.0.1 --directory build/web`. Abrir `http://localhost:8095`.
+- Login fictício: constantes do `DatabaseSeeder.php`.
+
+**Testes**
+- API: em `apps/api`, `../../.local-dev/testar-api.sh` (cria e apaga um banco descartável; inclui Pint). Último resultado: 294 aprovados.
+- App: em `apps/mobile`, `flutter analyze` e `flutter test`. Último resultado: 479 aprovados.
+- `scripts/check.sh` completo ainda não foi executado; é obrigatório antes de push.
+
+**Próximos passos, em ordem**
+1. Pedir o OK para o merge desta branch na `dev` local.
+2. `scripts/check.sh` e, com autorização própria, push.
+3. Deploy só com autorização. Depois dele, fazer a [lista da seção 3.3](../operations/production-deployment.md) sem esperar novo lembrete.
+4. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
+
+**Outros projetos, também sem commit:** ajustes de Docker em `ebs-compras` (`docker-compose.yml`), `meiomedico-pamella` (`docker-compose.yml` e uma linha em `scripts/verify-local-modules-e2e.mjs`; o resto do diff é anterior) e `delro-imports` (dois documentos).
+
+**Ao parar:** atualize esta seção com o que mudou, para o próximo agente retomar.
+
+---
+
+## Conferência com o banco, categorias e gráficos (2026-12-26)
+
+- **Estado:** pronto e validado só no ambiente local, na branch `fix/pluggy-simulacao-local`.
+- **Conferência:** "Conferir com o banco" abre a fila do Pluggy quando o espaço tem conta vinculada e o convite para conectar um banco quando não tem. Sugere lançamento repetido (±3 dias), conta a pagar ou parcela a receber (±7 dias), cada uma uma única vez. Um cartão por conta do banco filtra a fila (`account_id`); a grade mostra 3, 2 ou 1 por linha conforme a largura.
+- **Conexão:** o período escolhido vai em `import_from_date`/`dateFrom`. Conta criada no assistente recebe, na primeira importação, saldo inicial = saldo do banco menos o importado (`pluggy_account_links.set_opening_balance`, migração nova).
+- **Decisões:** receita não tem campo de pagador, então o nome vira a descrição; a sobreposição incremental passou de 3 para 30 dias, porque o identificador da transação já evita repetição.
+- **Categorias:** catálogo ampliado, busca, ícone sugerido pelo nome e "Revisar ícones" com prévia. Categorias padrão não são alteradas.
+- **Gráficos:** `fl_chart` (MIT) na previsão de saldo e no resultado do mês.
+- **Notificações:** Web Push (`minishlink/web-push`, MIT). `notifications:send` roda de hora em hora, das 8h às 21h (Brasília), com no máximo um aviso por execução e sem repetir (`push_deliveries`): resumo de contas por dia, movimentos novos do banco e conexão com problema. Texto sem valores nem nomes. As chaves são criadas no primeiro uso, com a privada cifrada por `APP_KEY`: trocar `APP_KEY` obriga a ativar os aparelhos de novo.
+- **Instalação:** convite único após o login no celular; um toque no Android (`beforeinstallprompt`) e orientação no iPhone, que não permite instalar por botão. A notificação no iPhone exige o app instalado.
+- **Defeito corrigido:** `pluggy:sync-scheduled` consultava coluna inexistente e usava fila sem processador; a importação automática nunca rodava. Agora executa direto no agendador.
+- **Segurança:** `Space::roleFor` devolvia administrador a qualquer pessoa logada em espaço PF; as rotas do Pluggy, que não passam por `space()`, liam e alteravam movimentos alheios. Corrigido (`ROLE_NONE`) e coberto por `SpaceIsolationTest`, que percorre todas as rotas de espaço. Não estava em `main`. `composer audit` sem alertas após a atualização. A API envia cabeçalhos de proteção; o site leva a CSP no `index.html`. **No deploy:** importar `infra/caddy/security-headers.caddy` no bloco do site.
+- **Sessão:** no navegador, sai após 30 minutos sem uso, com aviso um minuto antes (`IdleGuard`); o servidor recusa após 35. App instalado no celular: 30 dias sem uso (`idle_minutes` no token).
+- **OFX removido (2026-12-26):** rotas, leitor, motor de lote, telas e testes. `reconciled_transactions` e os lançamentos já conciliados ficam intactos.
+- **Acesso de outras pessoas:** o dono (`users.is_owner`, definido por `php artisan user:owner <email>` depois do deploy) libera o acesso em Configurações > Pessoas com acesso. A senha provisória vale 7 dias, aparece uma vez e precisa ser trocada no primeiro acesso (`GuardAccountAccess`). O dono só gera outra enquanto a pessoa não criou a dela, para não abrir os dados de ninguém. A lista mostra só último login e último uso.
+- **Validações:** 294 testes da API, 479 do app (menos que antes pela saída dos testes de OFX), Pint e análise sem erros; fluxo completo pela tela com dados simulados.
+- **Após o deploy, fazer sem esperar novo lembrete:** lista em [`production-deployment.md`, seção 3.3](../operations/production-deployment.md); o primeiro item é definir o dono com `user:owner`.
+- **Pendências:** notificação e instalação em celular real só após publicar; Pluggy real nunca testado; `scripts/check.sh` completo ainda não executado neste conjunto; confirmar várias de uma vez, transferências, lembrar categoria, desfazer e cartão.
 
 ## Etapas 2 e 3 do redesenho: Início e listas (2026-12-23)
 

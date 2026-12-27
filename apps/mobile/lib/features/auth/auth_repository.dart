@@ -7,11 +7,16 @@ class AuthRepository {
   final ApiClient _api;
 
   /// Devolve o token emitido pela API (Sanctum).
-  Future<(String, AppUser)> login(String email, String password) async {
+  Future<(String, AppUser)> login(
+    String email,
+    String password, {
+    required bool persistent,
+  }) async {
     final json = await _api.post('/auth/login', {
       'email': email,
       'password': password,
       'device_name': 'app-mobile',
+      'persistent': persistent,
     });
     return (
       json['token'] as String,
@@ -42,6 +47,15 @@ class AuthRepository {
   Future<AppUser> updateProfile(String name) async => AppUser.fromJson(
     (await _api.patch('/me', {'name': name}))['data'] as Map<String, dynamic>,
   );
+
+  Future<AppUser> createPassword(String password, String confirmation) async =>
+      AppUser.fromJson(
+        (await _api.post('/me/password', {
+              'password': password,
+              'password_confirmation': confirmation,
+            }))['data']
+            as Map<String, dynamic>,
+      );
 
   Future<List<Space>> spaces() async =>
       ((await _api.get('/spaces'))['data'] as List)

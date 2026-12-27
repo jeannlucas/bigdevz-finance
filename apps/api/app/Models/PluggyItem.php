@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PluggyItem extends Model
 {
+    public const PROBLEM_EXPIRED = 'expired';
+
+    public const PROBLEM_EXPIRING = 'expiring';
+
+    public const PROBLEM_FAILING = 'failing';
+
     protected $fillable = [
         'pluggy_connection_id',
         'user_id',
@@ -60,5 +66,39 @@ class PluggyItem extends Model
     public function isRevoked(): bool
     {
         return $this->revoked_at !== null;
+    }
+
+    /** O que impede (ou vai impedir) a atualização, para avisar a pessoa. */
+    public function problem(): ?string
+    {
+        // Pela relação: dentro do model, `$this->connection` é o nome do banco de dados.
+        $pluggy = $this->connection()->first();
+        if ($this->isRevoked() || $pluggy === null || ! $pluggy->isUsable()) {
+            return null;
+        }
+        if ($this->isConsentExpired()) {
+            return self::PROBLEM_EXPIRED;
+        }
+        if ($this->consent_expires_at?->lte(now()->addDays((int) config('push.connection_warning_days', 7)))) {
+            return self::PROBLEM_EXPIRING;
+        }
+
+        // Uma falha isolada se resolve sozinha: só avisa depois de um dia parado.
+        $stopped = ($this->last_synced_at ?? $this->created_at)->lt(now()->subDay());
+        $lastRun = PluggySyncLog::where('pluggy_item_id', $this->id)
+            ->where('status', '!=', 'running')
+            ->where(fn ($query) => $query->whereNull('error_code')->orWhere('error_code', '!=', 'SYNC_LOCKED'))
+            ->latest('id')
+            ->value('status');
+
+        return $stopped && $lastRun === 'failed' ? self::PROBLEM_FAILING : null;
+    }
+
+    /** Identifica o episódio: o mesmo problema avisa uma vez, um novo avisa de novo. */
+    public function problemKey(string $problem): string
+    {
+        $since = $problem === self::PROBLEM_FAILING ? $this->last_synced_at : $this->consent_expires_at;
+
+        return $problem.':'.($since?->toDateString() ?? 'sem-data');
     }
 }

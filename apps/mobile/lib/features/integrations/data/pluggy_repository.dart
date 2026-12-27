@@ -58,38 +58,70 @@ class PluggyRepository {
     );
   }
 
-  Future<({Map<String, int> summary, List<PluggyImportedTxItem> items})>
-  fetchInbox(int spaceId, {String? status}) async {
-    final query = status != null ? '?status=$status' : '';
-    final json = await _api.get('/spaces/$spaceId/pluggy/inbox$query');
-
-    final rawSummary = json['summary'] as Map<String, dynamic>? ?? {};
-    final summary = {
-      'pending_count': (rawSummary['pending_count'] as num?)?.toInt() ?? 0,
-      'review_count': (rawSummary['review_count'] as num?)?.toInt() ?? 0,
-      'reconciled_count':
-          (rawSummary['reconciled_count'] as num?)?.toInt() ?? 0,
-    };
-
+  /// [filter] vai direto na consulta: `to_check=1`, `cards=1` ou `status=...`.
+  Future<PluggyInbox> fetchInbox(
+    int spaceId, {
+    String filter = 'to_check=1',
+    int limit = 50,
+    int? accountId,
+  }) async {
+    final json = await _api.get(
+      '/spaces/$spaceId/pluggy/inbox?$filter&per_page=$limit'
+      '${accountId == null ? '' : '&account_id=$accountId'}',
+    );
+    final summary = json['summary'] as Map<String, dynamic>? ?? {};
     final items = (json['data'] as List<dynamic>? ?? [])
         .whereType<Map<String, dynamic>>()
         .map(PluggyImportedTxItem.fromJson)
         .toList();
 
-    return (summary: summary, items: items);
+    return (
+      summary: {
+        for (final MapEntry(:key, :value) in summary.entries)
+          key: (value as num).toInt(),
+      },
+      items: items,
+      balances: (json['balances'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(PluggyBalance.fromJson)
+          .toList(),
+      total:
+          ((json['meta'] as Map?)?['total'] as num?)?.toInt() ?? items.length,
+    );
   }
 
-  Future<void> reconcileTransaction(
+  /// Contas em aberto que o movimento pode pagar ou receber.
+  Future<List<PluggyTarget>> fetchOptions(int spaceId, int txId) async {
+    final json = await _api.get('/spaces/$spaceId/pluggy/inbox/$txId/options');
+    return (json['data'] as List<dynamic>)
+        .map((item) => PluggyTarget.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// O movimento é [target]: algo já lançado ou uma conta em aberto.
+  Future<void> settle(int spaceId, int txId, PluggyTarget target) =>
+      _reconcile(spaceId, txId, switch (target.type) {
+        'movement' => {
+          'action': 'link_movement',
+          'account_movement_id': target.id,
+        },
+        'payable' => {'action': 'settle_payable', 'payable_id': target.id},
+        _ => {'action': 'settle_installment', 'installment_id': target.id},
+      });
+
+  Future<void> createMovement(
     int spaceId,
     int txId, {
-    required String action,
-    int? accountMovementId,
-  }) async {
-    await _api.post('/spaces/$spaceId/pluggy/inbox/$txId/reconcile', {
-      'action': action,
-      'account_movement_id': ?accountMovementId,
-    });
-  }
+    required String name,
+    int? categoryId,
+  }) => _reconcile(spaceId, txId, {
+    'action': 'create_movement',
+    'counterparty_name': name,
+    'category_id': ?categoryId,
+  });
+
+  Future<void> _reconcile(int spaceId, int txId, Map<String, dynamic> body) =>
+      _api.post('/spaces/$spaceId/pluggy/inbox/$txId/reconcile', body);
 
   Future<void> ignoreTransaction(int spaceId, int txId) async {
     await _api.post('/spaces/$spaceId/pluggy/inbox/$txId/ignore', {});

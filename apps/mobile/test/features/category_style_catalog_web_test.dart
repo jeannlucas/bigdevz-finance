@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AC-CAT-011: Renderização Universal de Glifos e Visibilidade Completa do Seletor', () {
-    test('Todos os 20 ícones do catálogo utilizam identificadores universais do Material Icons (sem *_rounded)', () {
+    test('Os ícones originais do catálogo utilizam identificadores universais do Material Icons (sem *_rounded)', () {
       final expectedUniversalIcons = <String, IconData>{
         'home': Icons.home,
         'bolt': Icons.bolt,
@@ -29,7 +29,9 @@ void main() {
         'category': Icons.category,
       };
 
-      expect(CategoryStyleCatalog.icons.length, equals(20));
+      final ids = [for (final info in CategoryStyleCatalog.icons) info.id];
+      expect(ids.length, greaterThan(80));
+      expect(ids.toSet().length, ids.length);
 
       for (final entry in expectedUniversalIcons.entries) {
         final iconInfo = CategoryStyleCatalog.getIconInfo(entry.key);
@@ -51,7 +53,7 @@ void main() {
     });
 
     testWidgets(
-      'CategoryIconColorPicker renderiza os 20 ícones com mainAxisExtent previsível e seleção funcional',
+      'CategoryIconColorPicker renderiza os ícones com mainAxisExtent previsível e seleção funcional',
       (tester) async {
         String selectedIcon = 'home';
         String selectedColor = '#1E5BB8';

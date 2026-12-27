@@ -9,6 +9,7 @@ import 'categories_repository.dart';
 import 'category.dart';
 import 'category_badge.dart';
 import 'category_icon_color_picker.dart';
+import 'category_icon_review.dart';
 import 'category_style_catalog.dart';
 
 /// Abre o modal/tela de Gerenciamento de Categorias.
@@ -113,8 +114,7 @@ class _CategoriesContentState extends State<_CategoriesContent> {
     final nameCtrl = TextEditingController(
       text: toFinancialUpper(existing?.name),
     );
-    String selectedIcon =
-        existing?.icon ?? (_selectedType == 'income' ? 'trending_up' : 'home');
+    String selectedIcon = existing?.icon ?? 'category';
     String selectedColor =
         existing?.color ??
         CategoryStyleCatalog.getDefaultColorHex(
@@ -122,6 +122,8 @@ class _CategoriesContentState extends State<_CategoriesContent> {
           type: _selectedType,
         );
     int? selectedParentId = existing?.parentId ?? preselectedParentId;
+    // Depois de uma escolha manual, o nome não troca mais o ícone.
+    bool iconPicked = existing != null;
     bool saving = false;
     String? dialogError;
 
@@ -170,6 +172,15 @@ class _CategoriesContentState extends State<_CategoriesContent> {
                   controller: nameCtrl,
                   autofocus: true,
                   inputFormatters: const [UpperCaseTextFormatter()],
+                  onChanged: (name) {
+                    if (iconPicked) return;
+                    final info = CategoryStyleCatalog.suggestForName(name);
+                    if (info == null) return;
+                    setDialogState(() {
+                      selectedIcon = info.id;
+                      selectedColor = info.defaultColorHex;
+                    });
+                  },
                   decoration: const InputDecoration(
                     labelText: 'Nome da Categoria *',
                     hintText: 'Ex: Moradia, Energia, Marketing...',
@@ -213,10 +224,14 @@ class _CategoriesContentState extends State<_CategoriesContent> {
                   selectedIcon: selectedIcon,
                   selectedColor: selectedColor,
                   type: _selectedType,
-                  onIconChanged: (icon) =>
-                      setDialogState(() => selectedIcon = icon),
-                  onColorChanged: (col) =>
-                      setDialogState(() => selectedColor = col),
+                  onIconChanged: (icon) => setDialogState(() {
+                    selectedIcon = icon;
+                    iconPicked = true;
+                  }),
+                  onColorChanged: (col) => setDialogState(() {
+                    selectedColor = col;
+                    iconPicked = true;
+                  }),
                 ),
               ],
             ),
@@ -287,6 +302,18 @@ class _CategoriesContentState extends State<_CategoriesContent> {
     );
   }
 
+  Future<void> _reviewIcons(List<CategoryIconChange> changes) async {
+    final changed = await showCategoryIconReview(
+      context,
+      repository: context.read<CategoriesRepository>(),
+      spaceId: widget.space.id,
+      changes: changes,
+    );
+    if (!changed || !mounted) return;
+    widget.onUpdated?.call();
+    await _load();
+  }
+
   Future<void> _deleteCategory(Category category) async {
     final repo = context.read<CategoriesRepository>();
     final messenger = ScaffoldMessenger.of(context);
@@ -349,6 +376,9 @@ class _CategoriesContentState extends State<_CategoriesContent> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final iconChanges = _loading
+        ? const <CategoryIconChange>[]
+        : categoryIconChanges(_categories);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -456,6 +486,23 @@ class _CategoriesContentState extends State<_CategoriesContent> {
             ],
           ),
         ),
+
+        if (iconChanges.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.p20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _reviewIcons(iconChanges),
+                icon: const Icon(Icons.auto_fix_high, size: 18),
+                label: Text(
+                  iconChanges.length == 1
+                      ? 'Revisar ícone de 1 categoria'
+                      : 'Revisar ícones de ${iconChanges.length} categorias',
+                ),
+              ),
+            ),
+          ),
 
         // Lista de Categorias
         Flexible(

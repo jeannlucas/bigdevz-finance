@@ -133,6 +133,11 @@ class AlertsRepository {
     }
   }
 
+  /// Marca todos os avisos ativos como lidos.
+  Future<void> readAll(int spaceId) async {
+    await _api.post('/spaces/$spaceId/alerts/read-all', {});
+  }
+
   /// Marca alerta como lido (decrementa contador e mantém consultável).
   Future<void> read(int spaceId, String alertKey) async {
     await _api.post('/spaces/$spaceId/alerts/$alertKey/read', {});

@@ -1,3 +1,5 @@
+import '../../../core/money.dart';
+
 String formatBrDateTime(String? iso) {
   if (iso == null || iso.trim().isEmpty) return '—';
   final parsed = DateTime.tryParse(iso)?.toLocal();
@@ -211,12 +213,14 @@ class PluggyDiscoveredAccount {
     required this.name,
     required this.type,
     required this.currencyCode,
+    this.balance,
   });
 
   final String pluggyAccountId;
   final String name;
   final String type;
   final String currencyCode;
+  final Money? balance;
 
   factory PluggyDiscoveredAccount.fromJson(Map<String, dynamic> json) {
     return PluggyDiscoveredAccount(
@@ -224,9 +228,78 @@ class PluggyDiscoveredAccount {
       name: (json['name'] as String?) ?? 'Conta',
       type: (json['type'] as String?) ?? 'BANK',
       currencyCode: (json['currency_code'] as String?) ?? 'BRL',
+      balance: json['balance'] is num
+          ? Money(((json['balance'] as num) * 100).round())
+          : null,
     );
   }
 }
+
+/// Lançamento, conta a pagar ou parcela a receber que combina com o movimento.
+class PluggyTarget {
+  const PluggyTarget({
+    required this.type,
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+  });
+
+  factory PluggyTarget.fromJson(Map<String, dynamic> json) => PluggyTarget(
+    type: json['type'] as String,
+    id: json['id'] as int,
+    title: json['title'] as String,
+    amount: Money.parse(json['amount'] as String),
+    dueDate: json['due_date'] as String,
+  );
+
+  /// movement, payable ou installment.
+  final String type;
+  final int id;
+  final String title;
+  final Money amount;
+  final String dueDate;
+}
+
+class PluggyBalance {
+  const PluggyBalance({
+    required this.accountId,
+    required this.accountName,
+    required this.toCheck,
+    required this.bank,
+    required this.finance,
+  });
+
+  factory PluggyBalance.fromJson(Map<String, dynamic> json) => PluggyBalance(
+    accountId: json['account_id'] as int,
+    accountName: json['account_name'] as String,
+    toCheck: json['to_check_count'] as int? ?? 0,
+    bank: switch (json['bank_cents']) {
+      final int cents => Money(cents),
+      _ => null,
+    },
+    finance: Money(json['finance_cents'] as int),
+  );
+
+  final int accountId;
+  final String accountName;
+
+  /// Movimentos desta conta à espera de conferência.
+  final int toCheck;
+
+  /// Nulo quando o banco ainda não informou o saldo.
+  final Money? bank;
+  final Money finance;
+
+  int? get differenceCents => bank == null ? null : bank!.cents - finance.cents;
+}
+
+typedef PluggyInbox = ({
+  Map<String, int> summary,
+  List<PluggyImportedTxItem> items,
+  List<PluggyBalance> balances,
+  int total,
+});
 
 class PluggyImportedTxItem {
   const PluggyImportedTxItem({
@@ -245,9 +318,14 @@ class PluggyImportedTxItem {
     this.reviewReason,
     this.possibleDuplicateOfMovementId,
     this.possibleTransferTxId,
+    this.counterpartyName,
+    this.paymentMethod,
+    this.suggestion,
+    this.accountId,
   });
 
   final int id;
+  final int? accountId;
   final String pluggyTransactionId;
   final int amountCents;
   final String rawAmountText;
@@ -262,6 +340,13 @@ class PluggyImportedTxItem {
   final String? reviewReason;
   final int? possibleDuplicateOfMovementId;
   final int? possibleTransferTxId;
+
+  /// Quem pagou ou recebeu, quando o banco informa.
+  final String? counterpartyName;
+  final String? paymentMethod;
+  final PluggyTarget? suggestion;
+
+  bool get isCredit => type == 'credit';
 
   factory PluggyImportedTxItem.fromJson(Map<String, dynamic> json) {
     return PluggyImportedTxItem(
@@ -281,6 +366,30 @@ class PluggyImportedTxItem {
       possibleDuplicateOfMovementId:
           (json['possible_duplicate_of_movement_id'] as num?)?.toInt(),
       possibleTransferTxId: (json['possible_transfer_tx_id'] as num?)?.toInt(),
+      counterpartyName: json['counterparty_name'] as String?,
+      paymentMethod: json['payment_method'] as String?,
+      accountId: (json['account_id'] as num?)?.toInt(),
+      suggestion: json['suggestion'] is Map<String, dynamic>
+          ? PluggyTarget.fromJson(json['suggestion'] as Map<String, dynamic>)
+          : null,
     );
   }
+}
+
+/// O Meu Pluggy atualiza os bancos sozinho e não aceita atualização forçada:
+/// https://docs.pluggy.ai/docs/item
+const pluggyRefreshNotice =
+    'O Meu Pluggy atualiza os dados dos bancos sozinho, a cada 24 horas. '
+    '"Importar agora" traz para o Finance o que já está disponível lá.';
+
+String pluggyImportMessage(List<PluggySyncLogSummary> logs) {
+  if (logs.any((log) => log.status != 'success')) {
+    return 'A importação falhou ou ficou incompleta. Tente novamente mais tarde.';
+  }
+  final imported = logs.fold(0, (sum, log) => sum + log.transactionsImported);
+  return switch (imported) {
+    0 => 'Nenhuma movimentação nova. O Meu Pluggy atualiza a cada 24 horas.',
+    1 => '1 movimentação importada.',
+    _ => '$imported movimentações importadas.',
+  };
 }

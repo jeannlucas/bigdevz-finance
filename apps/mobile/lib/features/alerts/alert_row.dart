@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/dates.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_tokens.dart';
+import '../../core/api_client.dart';
 import '../agreements/agreement_modal.dart';
 import '../auth/auth_models.dart';
+import '../integrations/presentation/integrations_screen.dart';
 import '../payables/payable_modal.dart';
 import 'alerts_repository.dart';
 
@@ -12,10 +15,19 @@ extension AlertPresentation on AlertItem {
   bool get isReceivable => type.startsWith('installment');
   bool get isAwaitingAmount => type == 'awaiting_amount';
 
+  /// Avisos do banco não têm vencimento nem valor.
+  bool get isBankToCheck => type == 'bank_to_check';
+  bool get isBankConnection => type == 'bank_connection';
+  bool get isBank => isBankToCheck || isBankConnection;
+
   int get daysToDue =>
       dueDate == null ? 0 : daysFromToday(parseApiDate(dueDate!));
 
-  String get actionLabel => isAwaitingAmount
+  String get actionLabel => isBankToCheck
+      ? 'Conferir'
+      : isBankConnection
+      ? 'Ver conexão'
+      : isAwaitingAmount
       ? 'Informar valor'
       : isReceivable
       ? 'Receber'
@@ -23,6 +35,7 @@ extension AlertPresentation on AlertItem {
 
   /// Prazo em linguagem comum, com o que falta fazer.
   String get detail {
+    if (isBank) return description;
     final when = dueLabel(
       dueDate == null ? DateTime.now() : parseApiDate(dueDate!),
     );
@@ -37,7 +50,21 @@ void openAlert(
   required Space space,
   required AlertItem alert,
   required VoidCallback onFallback,
+  required VoidCallback onOpenBankCheck,
 }) {
+  if (alert.isBankToCheck) return onOpenBankCheck();
+  if (alert.isBankConnection) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => IntegrationsScreen(
+          apiClient: context.read<ApiClient>(),
+          activeSpaceId: space.id,
+          activeSpaceLabel: space.name,
+        ),
+      ),
+    );
+    return;
+  }
   final agreementId = alert.agreementId;
   if (!alert.isReceivable) {
     showPayableModal(
@@ -80,10 +107,10 @@ class AlertRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final late = alert.daysToDue < 0;
+    final late = alert.isBank ? alert.isCritical : alert.daysToDue < 0;
     final color = late
         ? scheme.error
-        : alert.daysToDue == 0
+        : alert.daysToDue == 0 && !alert.isBank
         ? AppTokens.warning
         : scheme.primary;
     final amount = alert.isAwaitingAmount ? null : alert.amount;
@@ -94,7 +121,11 @@ class AlertRow extends StatelessWidget {
       radius: 16,
       backgroundColor: color.withValues(alpha: 0.12),
       child: AppIcon(
-        alert.isReceivable ? AppIcons.moneyIn : AppIcons.moneyOut,
+        alert.isBank
+            ? AppIcons.reconcile
+            : alert.isReceivable
+            ? AppIcons.moneyIn
+            : AppIcons.moneyOut,
         size: 16,
         color: color,
       ),
@@ -194,26 +225,29 @@ class AlertRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   detail,
                   const SizedBox(height: AppTokens.p4),
-                  Row(
+                  Wrap(
+                    spacing: AppTokens.p4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: action,
-                        ),
-                      ),
+                      action,
                       if (onRead != null)
-                        IconButton(
-                          tooltip: 'Marcar como lido',
-                          icon: const Icon(Icons.done_rounded, size: 18),
+                        TextButton(
                           onPressed: onRead,
+                          child: const Text('Marcar como lida'),
                         )
                       else
-                        Text('Lido', style: theme.textTheme.labelSmall),
-                      IconButton(
-                        tooltip: 'Dispensar aviso',
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.p12,
+                          ),
+                          child: Text(
+                            'Lida',
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
+                      TextButton(
                         onPressed: onDismiss,
+                        child: const Text('Dispensar'),
                       ),
                     ],
                   ),

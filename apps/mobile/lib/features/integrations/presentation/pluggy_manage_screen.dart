@@ -61,18 +61,17 @@ class _PluggyManageScreenState extends State<PluggyManageScreen> {
       final log = await _repo.syncItem(itemId);
       await _load();
       if (!mounted) return;
-      final message = log.status == 'failed'
-          ? 'Falha na sincronização. Nenhuma movimentação foi importada.'
-          : log.transactionsImported > 0
-          ? 'Importação concluída: ${log.transactionsImported} movimentação(ões) importada(s).'
-          : 'Sincronização concluída. Nenhuma nova movimentação.';
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
+          .showSnackBar(SnackBar(content: Text(pluggyImportMessage([log]))));
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível importar os dados agora.'),
+        SnackBar(
+          content: Text(
+            e is ApiException
+                ? e.message
+                : 'Não foi possível importar os dados agora.',
+          ),
         ),
       );
     } finally {
@@ -247,7 +246,7 @@ class _PluggyManageScreenState extends State<PluggyManageScreen> {
                                             ? null
                                             : () => _syncItem(item.id),
                                         icon: const Icon(Icons.sync_rounded),
-                                        label: const Text('Sincronizar agora'),
+                                        label: const Text('Importar agora'),
                                       ),
                                   ],
                                 ),

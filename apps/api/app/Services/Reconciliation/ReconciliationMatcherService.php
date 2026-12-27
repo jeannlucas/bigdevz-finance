@@ -59,16 +59,18 @@ class ReconciliationMatcherService
                 $txDate = Carbon::parse($tx->postedAt);
 
                 if ($tx->type === 'debit') {
-                    $matchPayable = $openPayables->first(function (Payable $p) use ($tx, $txDate) {
+                    $matchPayable = $openPayables->filter(function (Payable $p) use ($tx, $txDate) {
                         if ($p->remainingCents() !== $tx->amountCents) {
                             return false;
                         }
                         $dueDate = Carbon::parse($p->due_date);
 
                         return abs($dueDate->diffInDays($txDate)) <= 7;
-                    });
+                    })->sortBy(fn (Payable $p) => abs(Carbon::parse($p->due_date)->diffInDays($txDate)))->first();
 
                     if ($matchPayable !== null) {
+                        // Uma conta é sugerida para um único movimento.
+                        $openPayables = $openPayables->reject(fn (Payable $p) => $p->id === $matchPayable->id);
                         $suggested = [
                             'type' => 'payable',
                             'id' => $matchPayable->id,
@@ -79,16 +81,17 @@ class ReconciliationMatcherService
                         ];
                     }
                 } else {
-                    $matchInstallment = $openInstallments->first(function (Installment $inst) use ($tx, $txDate) {
+                    $matchInstallment = $openInstallments->filter(function (Installment $inst) use ($tx, $txDate) {
                         if ($inst->remainingCents() !== $tx->amountCents) {
                             return false;
                         }
                         $dueDate = Carbon::parse($inst->due_date);
 
                         return abs($dueDate->diffInDays($txDate)) <= 7;
-                    });
+                    })->sortBy(fn (Installment $inst) => abs(Carbon::parse($inst->due_date)->diffInDays($txDate)))->first();
 
                     if ($matchInstallment !== null) {
+                        $openInstallments = $openInstallments->reject(fn (Installment $inst) => $inst->id === $matchInstallment->id);
                         $suggested = [
                             'type' => 'installment',
                             'id' => $matchInstallment->id,

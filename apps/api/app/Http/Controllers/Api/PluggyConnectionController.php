@@ -269,7 +269,8 @@ class PluggyConnectionController extends Controller
             'links.*.space_id' => ['required', 'integer'],
             'links.*.account_id' => ['nullable', 'integer'],
             'links.*.card_id' => ['nullable', 'integer'],
-            'links.*.import_from_date' => ['nullable', 'date'],
+            'links.*.import_from_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'links.*.set_opening_balance' => ['nullable', 'boolean'],
         ]);
 
         $createdLinks = [];
@@ -284,10 +285,25 @@ class PluggyConnectionController extends Controller
                 $accountId = $linkData['account_id'] ?? null;
                 $cardId = $linkData['card_id'] ?? null;
 
+                $importFrom = $linkData['import_from_date'] ?? now()->subDays(30)->toDateString();
+                $setOpening = false;
+
                 if ($accountId !== null) {
-                    $accountExists = Account::where('id', $accountId)->where('space_id', $space->id)->exists();
-                    if (! $accountExists) {
+                    $account = Account::where('id', $accountId)->where('space_id', $space->id)->first();
+                    if ($account === null) {
                         abort(404, 'Conta interna não pertence ao espaço informado.');
+                    }
+
+                    $setOpening = (bool) ($linkData['set_opening_balance'] ?? false);
+                    if ($setOpening) {
+                        $space->ensureCan($user, 'create_account');
+                        $space->ensureDateNotClosed($importFrom, 'definição do saldo inicial');
+                        if ($account->movements()->exists()) {
+                            abort(422, 'O saldo inicial só pode vir do banco em conta sem lançamentos.');
+                        }
+                    } else {
+                        // Antes da abertura nada pode ser lançado na conta.
+                        $importFrom = max($importFrom, $account->opening_balance_date->toDateString());
                     }
                 }
 
@@ -310,7 +326,8 @@ class PluggyConnectionController extends Controller
                         'card_id' => $cardId,
                         'pluggy_account_name' => $linkData['pluggy_account_name'],
                         'pluggy_account_type' => $linkData['pluggy_account_type'],
-                        'import_from_date' => $linkData['import_from_date'] ?? now()->subDays(30)->toDateString(),
+                        'import_from_date' => $importFrom,
+                        'set_opening_balance' => $setOpening,
                         'is_active' => true,
                     ]
                 );
@@ -336,7 +353,7 @@ class PluggyConnectionController extends Controller
         $cooldown = (int) config('pluggy.manual_sync_cooldown_seconds', 300);
         if ($item->last_synced_at !== null && $item->last_synced_at->diffInSeconds(now()) < $cooldown && ! app()->runningUnitTests()) {
             return response()->json([
-                'message' => 'Aguarde o intervalo mínimo entre sincronizações manuais.',
+                'message' => 'Você acabou de importar. Aguarde alguns minutos para tentar de novo; o Meu Pluggy atualiza os dados a cada 24 horas.',
             ], 429);
         }
 
