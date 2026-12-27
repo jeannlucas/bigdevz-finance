@@ -1,7 +1,7 @@
 # Handoff Operacional — BigDev.Z Finance
 
 > **Data/Hora:** 2026-12-26 (UTC-03:00)  
-> **Branch Atual:** `fix/pluggy-simulacao-local`  
+> **Branch Atual:** `dev` (local)  
 > **Worktree:** `.worktrees/fix-telas-web`  
 > **Status:** EM ANDAMENTO, só no ambiente local (produção segue na versão anterior)
 
@@ -10,9 +10,9 @@
 
 ## CONTINUAR DAQUI (passagem de 2026-12-26)
 
-**Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `fix/pluggy-simulacao-local`, criada da `dev` local. O trabalho está commitado nesta branch, só no Mac: sem merge na `dev` e sem push. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
+**Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `dev`. O trabalho foi commitado em `fix/pluggy-simulacao-local` e integrado na `dev` local em 2026-12-27, sem push. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
 
-**Autorizações:** o proprietário autorizou só este commit. Merge na `dev`, push, deploy e novos commits dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
+**Autorizações:** commit e merge na `dev` local já feitos. Push, deploy e novos commits dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
 
 **Ambiente local**
 - Grupo Docker `finance-dev` (API em `127.0.0.1:8000`). Religar: `docker start finance-postgres-dev finance-api-dev finance-scheduler-dev`.
@@ -26,10 +26,9 @@
 - `scripts/check.sh` completo ainda não foi executado; é obrigatório antes de push.
 
 **Próximos passos, em ordem**
-1. Pedir o OK para o merge desta branch na `dev` local.
-2. `scripts/check.sh` e, com autorização própria, push.
-3. Deploy só com autorização. Depois dele, fazer a [lista da seção 3.3](../operations/production-deployment.md) sem esperar novo lembrete.
-4. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
+1. `scripts/check.sh` e, com autorização própria, push.
+2. Deploy só com autorização. Depois dele, fazer a [lista da seção 3.3](../operations/production-deployment.md) sem esperar novo lembrete.
+3. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
 
 **Outros projetos, também sem commit:** ajustes de Docker em `ebs-compras` (`docker-compose.yml`), `meiomedico-pamella` (`docker-compose.yml` e uma linha em `scripts/verify-local-modules-e2e.mjs`; o resto do diff é anterior) e `delro-imports` (dois documentos).
 
