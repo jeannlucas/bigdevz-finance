@@ -19,6 +19,14 @@ WORKDIR /app
 COPY docker/entrypoint.sh /usr/local/bin/bigdevz-entrypoint
 RUN chmod +x /usr/local/bin/bigdevz-entrypoint
 
+# Bibliotecas de produção da release, aplicadas ao volume pelo entrypoint.
+# --no-scripts: o código da aplicação não está na imagem.
+COPY composer.json composer.lock /opt/finance/
+RUN cd /opt/finance \
+    && composer install --no-dev --no-scripts --no-interaction --no-progress --prefer-dist \
+    && sha256sum composer.lock | cut -d ' ' -f 1 > vendor/.release-lock \
+    && rm -rf /root/.composer
+
 # Empacota o bundle do frontend web da release homologada se disponível
 COPY public_web /opt/finance/web
 

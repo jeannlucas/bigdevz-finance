@@ -12,7 +12,7 @@
 
 **Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `dev`. O trabalho foi commitado em `fix/pluggy-simulacao-local` e integrado na `dev` local em 2026-12-27, sem push. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
 
-**Autorizações:** commit e merge na `dev` local já feitos. Push, deploy e novos commits dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
+**Autorizações:** commit e merge na `dev` local já feitos. A v2.4.0 (`5b171ea`, PR 36) foi publicada em 2026-12-28 e conferida: site, API e migrations corretos. Novos commits, push e deploy dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
 
 **Ambiente local**
 - Grupo Docker `finance-dev` (API em `127.0.0.1:8000`). Religar: `docker start finance-postgres-dev finance-api-dev finance-scheduler-dev`.
@@ -26,9 +26,10 @@
 - `scripts/check.sh` completo ainda não foi executado; é obrigatório antes de push.
 
 **Próximos passos, em ordem**
-1. `scripts/check.sh` e, com autorização própria, push.
-2. Deploy só com autorização. Depois dele, fazer a [lista da seção 3.3](../operations/production-deployment.md) sem esperar novo lembrete.
-3. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
+1. Publicar a v2.4.1, em preparo na branch `fix/deploy-dependencias-config`: a publicação passa a atualizar bibliotecas e configuração sozinha (seção 3.2 do roteiro). A falha de entrada da v2.4.0 foi contornada em produção com `config:cache` em 2026-12-28; as bibliotecas do servidor continuam antigas até lá.
+2. Concluir a [lista da seção 3.3](../operations/production-deployment.md): proteções do site, e-mail de recuperação, celular real e ícones.
+3. Ligar o Pluggy em produção e testar com um banco real.
+4. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
 
 **Outros projetos, também sem commit:** ajustes de Docker em `ebs-compras` (`docker-compose.yml`), `meiomedico-pamella` (`docker-compose.yml` e uma linha em `scripts/verify-local-modules-e2e.mjs`; o resto do diff é anterior) e `delro-imports` (dois documentos).
 
