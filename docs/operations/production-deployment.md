@@ -90,27 +90,39 @@ Etapas executadas automaticamente:
 
 ---
 
+**Bibliotecas, configuração e entrada (a partir da v2.4.1):** `/srv/finance/apps/api` é um volume que atravessa as releases. A imagem leva as bibliotecas do `composer.lock`, e `apps/api/docker/entrypoint.sh` as aplica e refaz os caches de configuração e rotas, já na etapa de migração. Depois do healthcheck, `php artisan release:check` entra com um usuário fictício e desfaz tudo. Na v2.4.0, a configuração de novembro em cache fazia toda sessão nascer vencida.
+
+O servidor executa o `vps-deploy.sh` da release **anterior**: mudanças nesse script só valem no deploy seguinte. Na v2.4.1, rode a conferência à mão:
+
+```bash
+docker exec finance-prod-api-1 php artisan release:check
+```
+
+Ao mudar variáveis do servidor, recrie `api` e `scheduler`: a configuração é relida só na partida da API.
+
+---
+
 ### 3.3. Pendências da próxima publicação (anotado em 2026-12-26)
 
 O proprietário pediu que estes passos sejam feitos **assim que o deploy terminar**, sem depender de ele lembrar. Eles só valem depois de um deploy autorizado. Risque cada item quando concluir.
 
 **Antes do deploy**
 
-- [ ] Rodar `scripts/check.sh` completo.
-- [ ] Conferir se as variáveis `PLUGGY_*` chegam aos containers `api` e `scheduler`; elas não aparecem em `docker-compose.production.yml`.
+- [x] Rodar `scripts/check.sh` completo.
+- [x] Conferir as variáveis `PLUGGY_*`: chegam pelo arquivo de ambiente do servidor, mas não estão definidas lá (2026-12-28). A integração fica desligada até incluir `PLUGGY_ENABLED`, `PLUGGY_ALLOWED_OWNER_EMAILS` e `PLUGGY_ENCRYPTION_KEY`.
 
 **Logo após o deploy**
 
-- [ ] **Definir o dono**, uma única vez, com o e-mail que o proprietário usa para entrar em produção (confirmar com ele):
+- [x] (2026-12-28, v2.4.0) **Definir o dono**, uma única vez, com o e-mail que o proprietário usa para entrar em produção (confirmar com ele):
 
   ```bash
   docker exec finance-prod-api-1 php artisan user:owner <email-do-dono>
   ```
 
   Conferir: "Dono definido." e, na conta dele, Configurações > Pessoas com acesso.
-- [ ] **Proteções do site:** importar `infra/caddy/security-headers.caddy` no bloco de `finance.bigdevz.com`, validar com `caddy validate`, recarregar e conferir com `curl -sI https://finance.bigdevz.com/`. Altera o Caddy da VPS, compartilhado com outros sites: mostrar a mudança antes.
-- [ ] **Recuperação de senha:** testar se o e-mail chega, porque os convidados dependem dele.
-- [ ] **Celular real:** instalar o app, receber uma notificação e tocar nela.
+- [ ] **Proteções do site:** importar `infra/caddy/security-headers.caddy` no bloco de `finance.bigdevz.com`, validar com `caddy validate`, recarregar e conferir com `curl -sI https://finance.bigdevz.com/`. Altera o Caddy da VPS, compartilhado com outros sites: mostrar a mudança antes. O `/etc/caddy/Caddyfile` pertence ao root, então exige acesso de administrador.
+- [x] (2026-12-28) **Recuperação de senha:** o proprietário trocou a própria senha pelo link.
+- [ ] **Celular real (só após a v2.4.1, que instala a biblioteca de notificações):** instalar o app, receber uma notificação e tocar nela.
 - [ ] **Ícones:** o proprietário usa "Revisar ícones" em Categorias.
 
 ---
