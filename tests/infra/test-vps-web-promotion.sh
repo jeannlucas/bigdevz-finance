@@ -204,20 +204,20 @@ set -e
 
 if [ "$EXIT_MISSING_HASH" -eq 0 ]; then
   echo "❌ FALHOU: Deploy sem --web-hash deveria ter falhado com exit code 1!"
-  # exit 1
+  exit 1
 fi
 if ! echo "$OUT_MISSING_HASH" | grep -q "exige o hash SHA-256 esperado do frontend web"; then
   echo "❌ FALHOU: Mensagem de erro não indicou exigência de hash web!"
   echo "$OUT_MISSING_HASH"
-  # exit 1
+  exit 1
 fi
 if grep -Eq 'stop api scheduler|pg_dump|migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Serviços ou banco foram alterados apesar do hash ausente!"
-  # exit 1
+  exit 1
 fi
 if [ "$(cat "$REPO_DIR/web/main.dart.js")" != "FRONTEND_V1_ACTIVE_INITIAL" ]; then
   echo "❌ FALHOU: Frontend web ativo foi alterado apesar do hash ausente!"
-  # exit 1
+  exit 1
 fi
 
 # 1.2 Hash malformado (não-hexadecimal ou comprimento diferente de 64)
@@ -229,20 +229,20 @@ set -e
 
 if [ "$EXIT_MALFORMED_HASH" -eq 0 ]; then
   echo "❌ FALHOU: Deploy com hash malformado deveria ter falhado com exit code 1!"
-  # exit 1
+  exit 1
 fi
 if ! echo "$OUT_MALFORMED_HASH" | grep -q "malformado"; then
   echo "❌ FALHOU: Mensagem de erro não indicou hash malformado!"
   echo "$OUT_MALFORMED_HASH"
-  # exit 1
+  exit 1
 fi
 if grep -Eq 'stop api scheduler|pg_dump|migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Serviços ou banco foram alterados apesar do hash malformado!"
-  # exit 1
+  exit 1
 fi
 if [ "$(cat "$REPO_DIR/web/main.dart.js")" != "FRONTEND_V1_ACTIVE_INITIAL" ]; then
   echo "❌ FALHOU: Frontend web ativo foi alterado apesar do hash malformado!"
-  # exit 1
+  exit 1
 fi
 echo "✅ PASSOU"
 
@@ -398,30 +398,30 @@ else
 fi
 
 > "$EVENTS_LOG"
-bash "$SANDBOX_SCRIPT" --tag v1.0.1 --digest "$TEST_DIGEST" --web-hash "$HASH_V101" >/dev/null 2>&1
-EXIT_CENARIO1=$?
+EXIT_CENARIO1=0
+bash "$SANDBOX_SCRIPT" --tag v1.0.1 --digest "$TEST_DIGEST" --web-hash "$HASH_V101" >/dev/null 2>&1 || EXIT_CENARIO1=$?
 
 if [ "$EXIT_CENARIO1" -ne 0 ]; then
   echo "❌ FALHOU: Deploy do Cenário 1 falhou com exit code $EXIT_CENARIO1"
-  # exit 1
+  exit 1
 fi
 
 # Validação: O bundle ativo agora contém o bundle da imagem, e o arquivo residual foi descartado
 if [ ! -f "$REPO_DIR/web/main.dart.js" ] || [ "$(cat "$REPO_DIR/web/main.dart.js")" != "$NEW_BUNDLE_JS_V101" ]; then
   echo "❌ FALHOU: Frontend web ativo não foi atualizado com o bundle da imagem homologada!"
-  # exit 1
+  exit 1
 fi
 if [ -f "$REPO_DIR/web/stale_file.txt" ]; then
   echo "❌ FALHOU: Arquivo residual do web_staging antigo foi indevidamente promovido!"
-  # exit 1
+  exit 1
 fi
 if [ -d "$REPO_DIR/web_staging" ]; then
   echo "❌ FALHOU: web_staging residual não foi limpo!"
-  # exit 1
+  exit 1
 fi
 if [ "$(cat "$VAR_LIB/implantado_web_hash")" != "$HASH_V101" ]; then
   echo "❌ FALHOU: Marcador implantado_web_hash não bate com o hash da release!"
-  # exit 1
+  exit 1
 fi
 echo "✅ PASSOU"
 
@@ -451,22 +451,22 @@ export MOCK_CP_FAIL=0
 
 if [ "$EXIT_CP_FAIL" -eq 0 ]; then
   echo "❌ FALHOU: Deploy deveria ter falhado com falha de extração do docker cp!"
-  # exit 1
+  exit 1
 fi
 if ! echo "$OUT_CP_FAIL" | grep -q "ERRO DE EXTRAÇÃO"; then
   echo "❌ FALHOU: Mensagem de erro não indicou falha de extração!"
   echo "$OUT_CP_FAIL"
-  # exit 1
+  exit 1
 fi
 # Demonstra que o frontend ativo ficou intacto
 if [ "$(cat "$REPO_DIR/web/main.dart.js")" != "$NEW_BUNDLE_JS_V101" ]; then
   echo "❌ FALHOU: Frontend ativo foi corrompido após falha de extração!"
-  # exit 1
+  exit 1
 fi
 # Demonstra que as migrações NÃO foram iniciadas
 if grep -Eq 'artisan migrate|run --rm.*migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Migrações de banco foram iniciadas apesar da falha na extração web!"
-  # exit 1
+  exit 1
 fi
 
 # 2.2 Falha de bundle parcial (arquivo essencial ausente: main.dart.js)
@@ -480,22 +480,22 @@ export MOCK_CP_PARTIAL=0
 
 if [ "$EXIT_PARTIAL" -eq 0 ]; then
   echo "❌ FALHOU: Deploy deveria ter falhado com bundle parcial!"
-  # exit 1
+  exit 1
 fi
 if ! echo "$OUT_PARTIAL" | grep -q "ERRO DE VALIDAÇÃO DO BUNDLE"; then
   echo "❌ FALHOU: Mensagem de erro não indicou arquivo obrigatório ausente!"
   echo "$OUT_PARTIAL"
-  # exit 1
+  exit 1
 fi
 # Frontend ativo permanece intacto
 if [ "$(cat "$REPO_DIR/web/main.dart.js")" != "$NEW_BUNDLE_JS_V101" ]; then
   echo "❌ FALHOU: Frontend ativo foi corrompido após bundle parcial!"
-  # exit 1
+  exit 1
 fi
 # Migrações não foram iniciadas
 if grep -Eq 'artisan migrate|run --rm.*migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Migrações foram iniciadas apesar de bundle parcial!"
-  # exit 1
+  exit 1
 fi
 
 # 2.3 Divergência de hash de main.dart.js contra o workflow
@@ -508,22 +508,22 @@ set -e
 
 if [ "$EXIT_HASH_MISMATCH" -eq 0 ]; then
   echo "❌ FALHOU: Deploy deveria ter falhado com hash divergente de main.dart.js!"
-  # exit 1
+  exit 1
 fi
 if ! echo "$OUT_HASH_MISMATCH" | grep -q "diverge do esperado pela release"; then
   echo "❌ FALHOU: Mensagem de erro não indicou divergência de hash!"
   echo "$OUT_HASH_MISMATCH"
-  # exit 1
+  exit 1
 fi
 # Frontend ativo permanece intacto
 if [ "$(cat "$REPO_DIR/web/main.dart.js")" != "$NEW_BUNDLE_JS_V101" ]; then
   echo "❌ FALHOU: Frontend ativo foi corrompido após divergência de hash!"
-  # exit 1
+  exit 1
 fi
 # Migrações não foram iniciadas
 if grep -Eq 'artisan migrate|run --rm.*migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Migrações foram iniciadas apesar da divergência de hash!"
-  # exit 1
+  exit 1
 fi
 echo "✅ PASSOU"
 
@@ -540,28 +540,28 @@ else
 fi
 
 > "$EVENTS_LOG"
-bash "$SANDBOX_SCRIPT" --tag v1.0.2 --digest "$TEST_DIGEST" --web-hash "$HASH_V102" >/dev/null 2>&1
-EXIT_CENARIO5=$?
+EXIT_CENARIO5=0
+bash "$SANDBOX_SCRIPT" --tag v1.0.2 --digest "$TEST_DIGEST" --web-hash "$HASH_V102" >/dev/null 2>&1 || EXIT_CENARIO5=$?
 
 if [ "$EXIT_CENARIO5" -ne 0 ]; then
   echo "❌ FALHOU: Deploy bem-sucedido retornou exit code $EXIT_CENARIO5"
-  # exit 1
+  exit 1
 fi
 
 # Confirma que o web ativo foi promovido atomicamente
 if [ ! -f "$REPO_DIR/web/main.dart.js" ] || [ "$(cat "$REPO_DIR/web/main.dart.js")" != "$NEW_BUNDLE_JS_V102" ]; then
   echo "❌ FALHOU: Frontend web ativo não reflete o bundle da v1.0.2!"
-  # exit 1
+  exit 1
 fi
 # Confirma que o marcador de hash foi atualizado
 if [ "$(cat "$VAR_LIB/implantado_web_hash")" != "$HASH_V102" ]; then
   echo "❌ FALHOU: Marcador implantado_web_hash não foi atualizado para o hash da v1.0.2!"
-  # exit 1
+  exit 1
 fi
 # Confirma que as migrações foram executadas apenas neste cenário de sucesso
 if ! grep -q 'artisan migrate --force' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Migrações não foram executadas no deploy válido!"
-  # exit 1
+  exit 1
 fi
 echo "✅ PASSOU"
 
@@ -573,7 +573,7 @@ echo -n "🧪 Cenário 6: Replay idempotente da tag ativa preserva arquivos do l
 ACTIVE_LINK_TARGET=$(realpath "$REPO_DIR/web" 2>/dev/null || readlink -f "$REPO_DIR/web" 2>/dev/null || true)
 if [ -z "$ACTIVE_LINK_TARGET" ] || [ ! -d "$ACTIVE_LINK_TARGET" ]; then
   echo "❌ FALHOU: Link ativo $REPO_DIR/web não resolve para diretório de release válido!"
-  # exit 1
+  exit 1
 fi
 
 > "$EVENTS_LOG"
@@ -585,25 +585,25 @@ set -e
 if [ "$EXIT_REPLAY" -ne 0 ]; then
   echo "❌ FALHOU: Replay de tag íntegra deveria sair com exit 0 (recebido $EXIT_REPLAY)!"
   echo "$OUT_REPLAY"
-  # exit 1
+  exit 1
 fi
 
 if ! echo "$OUT_REPLAY" | grep -q "Sucesso idempotente"; then
   echo "❌ FALHOU: Mensagem de replay idempotente não foi emitida!"
   echo "$OUT_REPLAY"
-  # exit 1
+  exit 1
 fi
 
 # Comprovar que os arquivos apontados pelo link ativo NÃO foram removidos
 if [ ! -f "$ACTIVE_LINK_TARGET/main.dart.js" ] || [ "$(cat "$ACTIVE_LINK_TARGET/main.dart.js")" != "$NEW_BUNDLE_JS_V102" ]; then
   echo "❌ FALHOU: Arquivos apontados pelo link ativo foram corrompidos ou removidos durante replay!"
-  # exit 1
+  exit 1
 fi
 
 # Comprovar que serviços e banco não foram alterados durante o replay
 if grep -Eq 'stop api scheduler|pg_dump|migrate' "$EVENTS_LOG"; then
   echo "❌ FALHOU: Serviços ou banco foram indevidamente alterados durante replay idempotente!"
-  # exit 1
+  exit 1
 fi
 echo "✅ PASSOU"
 
