@@ -16,8 +16,6 @@ class FinancialGroupHeader extends StatelessWidget {
     required this.total,
     required this.isExpanded,
     required this.onToggleExpanded,
-    this.singularLabel = 'item',
-    this.pluralLabel = 'itens',
   });
 
   final FinancialDueDateGroup group;
@@ -25,8 +23,6 @@ class FinancialGroupHeader extends StatelessWidget {
   final Money total;
   final bool isExpanded;
   final VoidCallback onToggleExpanded;
-  final String singularLabel;
-  final String pluralLabel;
 
   @override
   Widget build(BuildContext context) {

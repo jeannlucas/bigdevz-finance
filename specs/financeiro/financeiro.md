@@ -155,7 +155,7 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
   - O sistema suporta estados visuais de carregamento, vazio (sem movimentações no horizonte) e erro de rede.
   - A exportação dos dados projetados (ex.: CSV estruturado) é protegida por permissão (`export_data`), bloqueando operadores rotineiros com HTTP 403.
 
-- **AC-FIN-023 [Conciliação Bancária OFX com Deduplicação e Confirmação Humana]:**
+- **AC-FIN-023 [DESCONTINUADO em 2026-12-26: OFX removido a pedido do proprietário; substituído por `specs/meu-pluggy/`] [Conciliação Bancária OFX com Deduplicação e Confirmação Humana]:**
   - Importação de arquivos de extrato bancário no padrão OFX (suporte a tags abertas e fechadas em SGML 1.02 e XML 2.0) sem consumo de bibliotecas ou dependências externas não homologadas.
   - Prévia estruturada dos lançamentos antes de qualquer persistência contábil, exibindo data, descrição, valor (crédito/débito) e identificador único (`FITID`).
   - Algoritmo de sugestão automática de correspondência (*fuzzy match*) por valor monetário exato e proximidade de data de vencimento (+/- 7 dias) contra contas a pagar em aberto e parcelas de recebíveis ativas.
@@ -351,16 +351,12 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
   - O campo `open_total` já inclui as contas em aberto vencidas e a vencer com valor definido. O dashboard exibe o total em aberto e as fatias temporais separadamente, sem somar vencidos novamente ao total. A projeção temporal segue o AC-FIN-037.
 - **AC-UI-008 [Ergonomia Widescreen e Grid Multi-Colunas nas Telas Principais]:**
   - Aplica contenção de largura máxima padronizada de 1280px (`maxWidth: 1280`) nas cinco telas principais da aplicação: Dashboard (`SummaryTab`), Extrato (`StatementTab`), A Pagar (`PayablesTab`), A Receber (`AgreementsTab`) e Contas (`AccountsTab`), com margens responsivas centralizadas e padding de 24px em desktop (>= 840px) e 16px em mobile (< 840px).
-  - No Dashboard (`SummaryTab`), em desktop widescreen (`isDesktop`), a carteira agrupada à distribuição por bancos e o Fluxo de Caixa ficam lado a lado em duas colunas equivalentes.
+  - No Dashboard (`SummaryTab`), em desktop widescreen, os blocos ficam em pares lado a lado, em duas colunas equivalentes.
   - Na tela de Contas (`AccountsTab`), em desktop widescreen com mais de uma conta ativa cadastrada, a listagem adota visualização em grade multi-colunas (`Wrap` com largura flexível para cada card), eliminando estiramento excessivo em monitores ultrawide.
-  - Na tabela executiva desktop compartilhada (`FinancialDesktopTable`), as proporções de colunas de texto são expandidas para `flex: 5` na Descrição, `flex: 3` na Categoria e `flex: 2` no Tipo/Parcela, preservando as larguras mínimas fixas de Vencimento (96px), Situação (110px), Valor (120px) e Ações (90px), eliminando truncamento precoce de nomes e subcategorias sem prejudicar a leitura numérica.
+  - Na tabela executiva desktop compartilhada (`FinancialDesktopTable`), as proporções de colunas de texto são expandidas para `flex: 5` na Descrição, `flex: 3` na Categoria e `flex: 2` no Tipo/Parcela, preservando as larguras mínimas fixas de Vencimento (112px), Situação (110px), Valor (120px) e Ações (90px), eliminando truncamento precoce de nomes e subcategorias sem prejudicar a leitura numérica.
   - Mantém a ergonomia touch original em telas compactas e smartphones (< 840px), preservando listas verticais de coluna única, bottom sheets e padding de 16px.
 
-- **AC-UI-009 [Botão Integrado de Despesa Paga no Dashboard]:**
-  - Na seção de Ações Rápidas do Dashboard (`_DashboardPriorities`), o botão de registro direto de despesa utiliza o rótulo objetivo e conciso `"Registrar despesa paga"`.
-  - Em telas desktop (>= 840px), o botão possui largura controlada com `maxWidth: 320` alinhado à esquerda na seção de ações, evitando estiramento horizontal desproporcional. Em telas mobile (< 840px), ocupa 100% da largura útil com altura mínima de toque de 44px (`minHeight: 44`).
-  - Adota estilo visual tonal (`FilledButton.tonalIcon`) com ícone representativo (`Icons.receipt_long_rounded` ou `Icons.payment_rounded`), mantendo consistência com o tema visual do sistema em PF e PJ.
-  - O acionamento abre o modal unificado de despesa rápida (`showDirectExpenseModal`) preservando a integridade do lançamento financeiro em conta e no extrato.
+- **AC-UI-009 [Despesa Paga pelo Botão Lançar]:** O registro direto de despesa e de receita parte do botão Lançar (AC-UI-027), presente em todos os destinos. Início, Extrato, A pagar e A receber não repetem esse botão.
 - **AC-FIN-031 [Primeira Ocorrência de Recorrência Variável com Valor Inicial Confirmado]:**
   - Ao cadastrar uma recorrência com valor variável (`is_variable = true`), o usuário pode opcionalmente preencher o valor monetário da primeira fatura/ocorrência no campo `amount`.
   - Quando informado no cadastro, esse valor inicial é atribuído estritamente como `amount_cents` confirmado da ocorrência vinculada ao primeiro vencimento (`due_date == start_date`), nascendo com status `open` (ou `overdue` se a data for anterior ao dia atual) e `paid_cents = 0`.
@@ -375,12 +371,43 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
     - Em modo Valor Variável (`_isVariable`): o rótulo do campo de valor exibe `"Valor da 1ª ocorrência (opcional)"`, formulado de forma concisa e legível, sem sofrer truncamento por reticências em viewports estreitos (mobile 375pt) nem na disposição em colunas lado a lado no desktop widescreen.
 
 - **AC-FIN-037 [Saldo Projetado de Curto Prazo]:** O dashboard mostra o saldo disponível hoje mais entradas previstas e menos saídas previstas com valor informado, com vencimentos de hoje até hoje + 30 dias no fuso financeiro. A projeção exclui vencidos, realizados e registros cancelados. A interface informa a janela, a exclusão de vencidos e a limitação aos valores conhecidos. Se a API não fornecer entradas do período, a projeção fica indisponível.
-- **AC-UI-013 [Prioridades do Dashboard]:** A primeira seção após o saldo apresenta vencidos, próximos 30 dias e valores a informar, com navegação para as listas correspondentes. A carteira e a distribuição por bancos ficam agrupadas. A ação de despesa paga usa o estilo tonal do tema. A interface mantém o modo de privacidade e a leitura em desktop e mobile.
+- **AC-UI-013 [Prioridades do Dashboard]:** Depois do saldo e da previsão, o Início mostra primeiro o que precisa de atenção (AC-UI-031) e, em seguida, os totais a pagar e a receber, que abrem as listas. A interface mantém o modo de privacidade e a leitura em desktop e mobile.
 
-- **AC-UI-014 [Filtros e Estados de Consulta das Operações Web]:** Extrato, A Pagar e A Receber agrupam os filtros de período e de seleção em uma área visível no desktop, inclusive com resultados vazios. O Extrato oferece intervalos dos últimos 7 e 30 dias, incluindo hoje. A agenda oferece próximos 7 e 30 dias e mantém intervalo personalizado. O seletor de categorias apresenta a hierarquia e permite pesquisar pelo nome e pelo caminho. Os estados vazios orientam a próxima ação. O mobile mantém controles compactos e só aplica mudanças do painel ao confirmar. As tabelas mantêm valores, datas e categorias legíveis, com situação identificada em coluna própria.
+- **AC-UI-014 [Filtros e Estados de Consulta das Operações Web]:** Extrato, A pagar e A receber têm período, busca e filtros no topo, também com resultados vazios. No mobile, os filtros ficam em uma linha que rola para o lado e valem ao tocar. O Extrato oferece os últimos 7 e 30 dias, incluindo hoje; a agenda, os próximos 7 e 30 dias; ambos têm intervalo personalizado. O seletor de categorias apresenta a hierarquia e permite pesquisar pelo nome e pelo caminho. Limpar filtros aparece só com filtro ativo. Os estados vazios orientam a próxima ação.
 - **AC-UI-015 [Entrada Monetária no Cronograma]:** Os campos de valor das parcelas descartam caracteres não numéricos, exibem centavos no formato brasileiro e mantêm o total exato durante a edição no desktop e no mobile.
-- **AC-UI-016 [Configurações Responsivas e Identificação da Release]:** Configurações limita a largura e agrupa preferências e atalhos em duas colunas no desktop e uma no mobile. Ferramentas financeiras e governança preservam as permissões e o espaço ativo. A versão exibida e `version.json` devem corresponder à tag e ao número do build publicados pelo pipeline web.
+- **AC-UI-016 [Configurações Responsivas e Identificação da Release]:** Configurações limita a largura e agrupa preferências, categorias e governança em duas colunas no desktop e uma no mobile, preservando as permissões e o espaço ativo. Previsão de saldo e Conferir com o banco ficam no menu (AC-UI-025). A versão exibida e `version.json` devem corresponder à tag e ao número do build publicados pelo pipeline web.
 - **AC-UI-017 [Login Responsivo e Crédito Institucional]:** O login apresenta painel de marca e formulário lado a lado no desktop, uma coluna no mobile e o crédito com link para a BigDev.Z no rodapé Web. Autopreenchimento, validações, envio e mensagens de erro são preservados.
+- **AC-UI-018 [Recorrência sem Valor Fixo]:** Cartões e recorrências lista recorrências variáveis sem valor, identificadas como "Valor variável".
+- **AC-UI-019 [Auditoria sem Estado Anterior]:** A auditoria exibe registros sem estado anterior, inclusive despesas pagas diretas.
+- **AC-UI-020 [Navegação Completa em Janelas Médias]:** A partir de 840px, os destinos do menu lateral ficam visíveis e acionáveis, sem rolagem em alturas usuais (a partir de 800px).
+- **AC-UI-021 [Voltar entre Abas]:** O Voltar do navegador ou do sistema retorna à aba visitada anteriormente, com seus filtros, antes de sair do aplicativo.
+- **AC-UI-022 [Situação por Parcela em A Receber]:** O filtro de situação vale para cada parcela. Contratos em andamento aparecem em Recebidas com as parcelas já recebidas; quitadas não aparecem em Em aberto.
+- **AC-FIN-038 [Horizonte dos Avisos de Valor a Informar]:** As notificações de valor a informar incluem vencimentos passados e até hoje + 30 dias. As demais ocorrências continuam no filtro Valor a informar.
+- **AC-FIN-039 [Receita Recebida em Confirmação Única]:** `POST /spaces/{space}/agreements/direct-income` cadastra e recebe a receita na mesma transação, com `Idempotency-Key`. Recusa data futura ou anterior à abertura da conta, conta arquivada ou de outro espaço e categoria de despesa. O estorno sem correção cancela o cadastro, sem deixar pendência.
+- **AC-FIN-040 [Reenvio sem Duplicar]:** Em despesa paga e receita recebida, repetir o mesmo conteúdo após falha sem resposta reutiliza a chave idempotente; conteúdo alterado usa outra.
+- **AC-UI-023 [Lançamento Rápido]:** Despesa paga, receita recebida, conta a pagar e conta a receber salvam com Enter, que antes leva ao campo obrigatório vazio. A última conta usada vem sugerida em pagamentos e recebimentos, por usuário e espaço; sem histórico, com mais de uma conta, a escolha é explícita.
+- **AC-UI-024 [Aviso antes de Descartar]:** Fechar esses formulários com dados digitados (Esc, clique fora, Voltar ou Fechar) pede confirmação; vazios fecham direto.
+- **AC-FIN-041 [Avisos do Dia e Cadastros Cancelados]:** Contas a pagar e parcelas a receber que vencem hoje geram aviso próprio; dispensá-lo não esconde o aviso de atraso do dia seguinte. Parcelas de cadastros cancelados não geram avisos nem entram no total a receber e na contagem de vencidas do resumo.
+- **AC-UI-025 [Menu Lateral]:** No desktop, um menu lateral reúne todos os destinos, sempre com ícone e nome; abaixo de 1100px o nome fica sob o ícone. Cartões, Previsão de saldo, Conferir com o banco e Configurações abrem ao lado do menu. Previsão e conferência aparecem só para administrador e financeiro.
+- **AC-UI-026 [Seletor de Espaço]:** O seletor mostra ícone, nome e etiqueta PF ou PJ em uma linha, na largura do conteúdo, e indica o espaço ativo na lista.
+- **AC-UI-027 [Botão Lançar]:** De qualquer destino principal, Lançar oferece Já paguei, Já recebi, Vou pagar, Vou receber e Transferir, com o efeito no saldo. Fica oculto para quem não movimenta dinheiro. O Extrato aberto se atualiza após o lançamento.
+- **AC-UI-028 [Menu do Usuário]:** No desktop, o nome abre editar perfil, tema, ocultar valores e sair. No mobile, o avatar abre editar perfil, os destinos fora da barra inferior e sair.
+- **AC-UI-029 [Painel de Notificações]:** Painel lateral no desktop e tela cheia no mobile, com avisos em Atrasadas, Hoje e Próximas, prazo relativo, valor (respeitando a privacidade) e ação direta para pagar, receber ou informar o valor.
+- **AC-FIN-042 [Previsão Diária do Saldo]:** O resumo traz o saldo previsto ao fim de cada dia, de hoje a hoje + 30, com os valores em aberto somados no vencimento e as regras do AC-FIN-037. Vencidos e valores a informar ficam fora.
+- **AC-FIN-043 [Resultado Mensal]:** O resumo traz entradas, saídas e resultado efetivados nos últimos 6 meses, incluindo o atual. O estorno abate o lado do lançamento original. Transferências entre contas do mesmo espaço e câmbio ficam fora.
+- **AC-FIN-044 [Categorias do Mês]:** As categorias do Início somam só o que foi efetivado no mês atual, com as regras do AC-FIN-043; a soma é igual ao total de saídas do mês.
+- **AC-FIN-045 [Recorte por Vencimento]:** As listas de contas a pagar e a receber aceitam `due_from` e `due_to`, inclusivos. Data inválida ou intervalo invertido retorna 422.
+- **AC-UI-030 [Gráfico da Previsão]:** O Início mostra a previsão dos próximos 30 dias em gráfico, com o saldo ao fim do período e o valor de cada dia ao apontar ou tocar.
+- **AC-UI-031 [Precisa de Atenção]:** O Início lista os avisos mais urgentes com prazo, valor e ação direta, e leva a todas as notificações.
+- **AC-UI-032 [Resultado do Mês]:** O Início compara entradas e saídas por mês em barras, com o resultado do mês atual em destaque.
+- **AC-UI-033 [Saldo por Conta]:** O Início mostra o saldo de cada conta ativa, com barra proporcional, e abre Contas.
+- **AC-UI-034 [Extrato por Dia]:** Os lançamentos ficam agrupados por dia, com totais Entrou, Saiu e Sobrou do que está filtrado. Transferência entre contas do espaço aparece em uma linha só e não entra na soma; com uma conta filtrada, conta como entrada ou saída dela.
+- **AC-UI-035 [Detalhes do Lançamento]:** Tocar em um lançamento abre os detalhes em painel lateral no desktop e em folha no mobile.
+- **AC-UI-036 [Contas]:** A tela mostra o saldo total, a variação do mês e, em cada conta, o último lançamento e a variação no mês. Saldo negativo aparece em vermelho com sinal.
+- **AC-UI-037 [Resumo do Período em A Pagar e A Receber]:** As duas listas mostram quanto falta, quanto já foi quitado e o total do período, com barra de andamento. Valores a informar são contados à parte, fora da soma. Se o total quitado não carregar, a lista continua disponível sem ele.
+- **AC-UI-038 [Seleção Só do que Está na Tela]:** No pagamento em lote, Selecionar todas e o total consideram apenas as contas visíveis com os filtros ativos.
+- **AC-UI-039 [Vencidas Fora do Período]:** O aviso conta apenas obrigações realmente vencidas cujo vencimento está fora do período escolhido.
+- **AC-UI-040 [Leitura das Listas]:** No desktop, o cabeçalho da tabela aparece uma vez, e vencimentos em até 30 dias ou atrasados mostram o prazo relativo. No mobile, descrição e prazo ficam à esquerda e valor e ação à direita; com letra ampliada, empilham sem corte.
 - **AC-AUTH-001 [Recuperação de senha]:** O login permite solicitar um link por e-mail sem revelar o cadastro. O link abre a redefinição no Web, expira em 60 minutos e só pode ser usado uma vez. A nova senha deve ter pelo menos 8 caracteres e conter pelo menos uma letra. A troca revoga as sessões existentes.
 - **AC-AUTH-002 [E-mail de recuperação]:** O e-mail identifica o BigDev.Z Finance, mostra a validade do link e oferece a ação de redefinição em HTML e em texto simples.
 
@@ -436,14 +463,38 @@ A capability **Financeiro** é o núcleo de integridade patrimonial do BigDev.Z 
 | **AC-UI-011** | `payable_form_screen.dart`, `payables_repository.dart` | `editable_installment_schedule_test.dart` |
 | **AC-UI-012** | `agreement_form_screen.dart`, `agreement_item_adapter.dart`, `agreement_modal.dart` | `recurring_receivable_form_test.dart`, `agreements_tab_test.dart` |
 | **AC-UI-008** | `summary_tab.dart`, `statement_tab.dart`, `payables_tab.dart`, `agreements_tab.dart`, `accounts_tab.dart`, `financial_desktop_table.dart` | `widescreen_and_direct_expense_test.dart` |
-| **AC-UI-009** | `summary_tab.dart`, `direct_expense_modal.dart` | `widescreen_and_direct_expense_test.dart`, `six_features_homologation_test.dart` |
+| **AC-UI-009** | `launch_menu.dart`, `direct_expense_modal.dart` | `menu_test.dart`, `lancamento_rapido_test.dart` |
 | **AC-UI-007** | `payable_form_screen.dart` | `payable_form_modal_test.dart` |
 | **AC-UI-010** | `payable_form_screen.dart`, `payable_edit_screen.dart`, `agreement_form_screen.dart`, `account_form_screen.dart`, `account_edit_screen.dart`, `widgets.dart` | `form_validation_and_required_indicators_test.dart` |
-| **AC-UI-014** | `financial_search_bar.dart`, `statement_tab.dart`, `payables_tab.dart`, `agreements_tab.dart` | `financial_search_and_sort_test.dart`, `statement_tab_test.dart`, `financial_agenda_test.dart` |
-| **AC-FIN-037** | `SpaceController.php`, `dashboard_charts.dart` | `PayablesTest.php`, `dashboard_charts_test.dart` |
-| **AC-UI-013** | `summary_tab.dart`, `PayableController.php`, `payables_tab.dart` | `summary_test.dart`, `home_shell_test.dart`, `PayablesTest.php` |
+| **AC-UI-014** | `financial_agenda_page.dart`, `financial_search_bar.dart`, `statement_tab.dart` | `financial_search_and_sort_test.dart`, `statement_tab_test.dart`, `financial_agenda_test.dart` |
+| **AC-FIN-037** | `SpaceController.php`, `SpaceOverview.php`, `summary_tab.dart` | `PayablesTest.php`, `SpaceOverviewTest.php`, `inicio_test.dart` |
+| **AC-UI-013** | `summary_tab.dart`, `summary_cards.dart` | `summary_test.dart`, `inicio_test.dart`, `home_shell_test.dart` |
 | **AC-UI-015** | `payable_form_screen.dart` | `editable_installment_schedule_test.dart` |
 | **AC-UI-016** | `settings_screen.dart`, `build-web.sh`, `deploy.yml` | `preferences_test.dart`, verificação de `version.json` no build |
 | **AC-UI-017** | `login_screen.dart` | `login_screen_test.dart`, homologação Web |
+| **AC-UI-018** | `payable.dart`, `cards_screen.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-019** | `audit_models.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-020** | `home_shell.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-021** | `home_shell.dart` | `telas_web_regressao_test.dart` |
+| **AC-UI-022** | `agreements_tab.dart`, `agreement_item_adapter.dart`, `AgreementController.php` | `telas_web_regressao_test.dart`, `DatabaseSeederTest.php` |
+| **AC-FIN-038** | `AlertController.php` | `AlertsTest.php` |
+| **AC-FIN-039** | `RegisterDirectIncome.php`, `ReverseReceipt.php`, `AgreementController.php` | `DirectIncomeTest.php`, `lancamento_rapido_test.dart` |
+| **AC-FIN-040** | `direct_expense_modal.dart` | `lancamento_rapido_test.dart` |
+| **AC-UI-023** | `direct_expense_modal.dart`, `last_used_account.dart`, `payable_form_screen.dart`, `agreement_form_screen.dart` | `lancamento_rapido_test.dart` |
+| **AC-UI-024** | `draft_guard.dart` | `lancamento_rapido_test.dart` |
+| **AC-FIN-041** | `AlertController.php`, `SpaceController.php` | `AlertsTest.php` |
+| **AC-UI-025** | `side_menu.dart`, `home_shell.dart` | `menu_test.dart`, `home_shell_test.dart` |
+| **AC-UI-026** | `space_selector.dart` | `menu_test.dart`, `preferences_test.dart` |
+| **AC-UI-027** | `launch_menu.dart`, `statement_tab.dart` | `menu_test.dart` |
+| **AC-UI-028** | `side_menu.dart`, `account_sheet.dart` | `menu_test.dart`, `home_shell_test.dart` |
+| **AC-UI-029** | `notifications_modal.dart`, `alerts_repository.dart` | `menu_test.dart`, `notifications_modal_and_alerts_test.dart` |
+| **AC-FIN-042 a 044** | `SpaceOverview.php`, `SpaceController.php` | `SpaceOverviewTest.php` |
+| **AC-FIN-045** | `PayableController.php`, `AgreementController.php` | `DueDateRangeTest.php` |
+| **AC-UI-030** | `balance_projection_chart.dart`, `summary_tab.dart` | `inicio_test.dart` |
+| **AC-UI-031 a 033** | `summary_cards.dart`, `alert_row.dart` | `inicio_test.dart` |
+| **AC-UI-034, 035** | `statement_tab.dart`, `statement_entry.dart`, `statement_details.dart`, `side_panel.dart` | `statement_tab_test.dart` |
+| **AC-UI-036** | `accounts_tab.dart`, `AccountController.php` | `accounts_test.dart` |
+| **AC-UI-037 a 039** | `financial_agenda_page.dart` | `financial_agenda_test.dart` |
+| **AC-UI-040** | `financial_desktop_table.dart`, `financial_mobile_card.dart` | `financial_agenda_test.dart`, `agreements_tab_test.dart`, `payables_test.dart` |
 | **AC-AUTH-001** | `PasswordRecoveryController.php`, `login_screen.dart`, `password_recovery_dialog.dart` | `PasswordRecoveryTest.php`, `login_screen_test.dart` |
 | **AC-AUTH-002** | `AppServiceProvider.php`, `resources/views/mail/password-recovery*.blade.php` | `PasswordRecoveryTest.php` |

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccessController;
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AccountingPeriodController;
 use App\Http\Controllers\Api\AgreementController;
@@ -9,11 +10,14 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CardController;
 use App\Http\Controllers\Api\CashFlowController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\FinancialInstitutionController;
 use App\Http\Controllers\Api\InstallmentController;
-use App\Http\Controllers\Api\OfxReconciliationController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
 use App\Http\Controllers\Api\PayableController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PluggyConnectionController;
+use App\Http\Controllers\Api\PluggyInboxController;
+use App\Http\Controllers\Api\PushController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReceiptReversalController;
 use App\Http\Controllers\Api\RecurrenceController;
@@ -22,6 +26,7 @@ use App\Http\Controllers\Api\SpaceMemberController;
 use App\Http\Controllers\Api\StatementController;
 use App\Http\Controllers\Api\TransferController;
 use App\Http\Controllers\Api\WiseWalletController;
+use App\Http\Middleware\GuardAccountAccess;
 use Illuminate\Support\Facades\Route;
 
 // IDs são numéricos e cabem em BIGINT; o resto vira 404 antes do banco.
@@ -32,6 +37,7 @@ Route::pattern('installment', '[1-9][0-9]{0,17}');
 Route::pattern('receipt', '[1-9][0-9]{0,17}');
 Route::pattern('category', '[1-9][0-9]{0,17}');
 Route::pattern('member', '[1-9][0-9]{0,17}');
+Route::pattern('user', '[1-9][0-9]{0,17}');
 foreach (['payable', 'payment', 'recurrence', 'card', 'transfer', 'loan'] as $parameter) {
     Route::pattern($parameter, '[1-9][0-9]{0,17}');
 }
@@ -76,18 +82,49 @@ Route::post('/auth/forgot-password', [PasswordRecoveryController::class, 'reques
 Route::post('/auth/reset-password', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:10,1,reset-password');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', GuardAccountAccess::class])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::patch('/me', [AuthController::class, 'updateProfile']);
+    Route::post('/me/password', [AuthController::class, 'createPassword'])->middleware('throttle:10,1,create-password');
+
+    // Pessoas com acesso ao Finance: só o dono.
+    Route::get('/access/users', [AccessController::class, 'index']);
+    Route::post('/access/users', [AccessController::class, 'store'])->middleware('throttle:10,1,access-users');
+    Route::post('/access/users/{user}/password', [AccessController::class, 'renewPassword'])->middleware('throttle:10,1,access-password');
 
     Route::get('/spaces', [SpaceController::class, 'index']);
+
+    // Notificações no aparelho (Web Push).
+    Route::get('/push', [PushController::class, 'show']);
+    Route::post('/push/subscriptions', [PushController::class, 'subscribe'])->middleware('throttle:20,1,push-subscribe');
+    Route::post('/push/unsubscribe', [PushController::class, 'unsubscribe']);
+    Route::patch('/push/preferences', [PushController::class, 'preferences']);
+    Route::post('/push/test', [PushController::class, 'test'])->middleware('throttle:5,1,push-test');
+
+    // Meu Pluggy BYOC (conexão individual por usuário, desabilitado por padrão via feature flag)
+    Route::prefix('/pluggy')->group(function () {
+        Route::get('/status', [PluggyConnectionController::class, 'status']);
+        Route::post('/connection', [PluggyConnectionController::class, 'storeConnection'])->middleware('throttle:15,1');
+        Route::delete('/connection', [PluggyConnectionController::class, 'revokeConnection']);
+        Route::post('/items', [PluggyConnectionController::class, 'registerItem'])->middleware('throttle:15,1');
+        Route::post('/items/{item}/links', [PluggyConnectionController::class, 'linkAccounts']);
+        Route::post('/items/{item}/sync', [PluggyConnectionController::class, 'syncItem'])->middleware('throttle:10,1');
+    });
+
     Route::prefix('/spaces/{space}')->group(function () {
+        Route::get('/pluggy/inbox', [PluggyInboxController::class, 'index']);
+        Route::get('/pluggy/inbox/{transaction}/options', [PluggyInboxController::class, 'options']);
+        Route::post('/pluggy/inbox/{transaction}/reconcile', [PluggyInboxController::class, 'reconcile']);
+        Route::post('/pluggy/inbox/{transaction}/ignore', [PluggyInboxController::class, 'ignore']);
         Route::get('/summary', [SpaceController::class, 'summary']);
         Route::get('/statement', [StatementController::class, 'index']);
         Route::get('/cash-flow', [CashFlowController::class, 'index']);
-        Route::post('/ofx/parse', [OfxReconciliationController::class, 'parse'])->middleware('throttle:30,1');
-        Route::post('/ofx/reconcile', [OfxReconciliationController::class, 'reconcile'])->middleware('throttle:30,1');
+        Route::get('/institutions', [FinancialInstitutionController::class, 'index']);
+        Route::post('/institutions', [FinancialInstitutionController::class, 'store']);
+        Route::patch('/institutions/{institution}', [FinancialInstitutionController::class, 'update']);
+        Route::post('/institutions/{institution}/attach', [FinancialInstitutionController::class, 'attach']);
+
         Route::get('/accounts', [AccountController::class, 'index']);
         Route::post('/accounts', [AccountController::class, 'store']);
         Route::get('/accounts/{account}', [AccountController::class, 'show']);
@@ -108,6 +145,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/agreements', [AgreementController::class, 'index']);
         Route::post('/agreements/recurrence-preview', [AgreementController::class, 'recurrencePreview']);
         Route::post('/agreements', [AgreementController::class, 'store']);
+        Route::post('/agreements/direct-income', [AgreementController::class, 'directIncome']);
         Route::get('/agreements/{agreement}', [AgreementController::class, 'show']);
         Route::patch('/agreements/{agreement}', [AgreementController::class, 'update']);
         Route::post('/agreements/{agreement}/cancel', [AgreementController::class, 'cancel']);
@@ -159,6 +197,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Alertas e Notificações (Sininho).
         Route::get('/alerts', [AlertController::class, 'index']);
         Route::get('/alerts/badge', [AlertController::class, 'badge']);
+        Route::post('/alerts/read-all', [AlertController::class, 'readAll']);
         Route::post('/alerts/{alertKey}/read', [AlertController::class, 'read']);
         Route::post('/alerts/{alertKey}/dismiss', [AlertController::class, 'dismiss']);
     });

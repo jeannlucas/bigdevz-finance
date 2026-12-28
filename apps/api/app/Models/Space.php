@@ -15,6 +15,9 @@ class Space extends Model
 
     public const PJ = 'PJ';
 
+    /** Quem não participa do espaço. Nunca é gravado. */
+    public const ROLE_NONE = 'sem_acesso';
+
     public const ROLE_ADMIN = 'administrador';
 
     public const ROLE_FINANCIAL = 'financeiro';
@@ -55,7 +58,8 @@ class Space extends Model
 
     public function roleFor(User $user): string
     {
-        if ($this->kind === self::PF) {
+        // O espaço pessoal é só do dono: ser PF não dá acesso a mais ninguém.
+        if ($this->kind === self::PF && $this->user_id === $user->id) {
             return self::ROLE_ADMIN;
         }
 
@@ -72,12 +76,13 @@ class Space extends Model
             return self::ROLE_ADMIN;
         }
 
-        return self::ROLE_OPERATOR;
+        return self::ROLE_NONE;
     }
 
     public function ensureCan(User $user, string $ability): void
     {
         $role = $this->roleFor($user);
+        abort_if($role === self::ROLE_NONE, 404);
 
         if ($role === self::ROLE_ADMIN) {
             return;
@@ -114,6 +119,12 @@ class Space extends Model
         if ($forbidden) {
             abort(403, "Acesso não autorizado para o perfil {$role} nesta operação.");
         }
+    }
+
+    /** Quem pode conferir os movimentos do banco neste espaço. */
+    public function canCheckBank(User $user): bool
+    {
+        return in_array($this->roleFor($user), [self::ROLE_ADMIN, self::ROLE_FINANCIAL], true);
     }
 
     public function ensureDateNotClosed(string|CarbonInterface|null $date, string $action = 'esta operação'): void

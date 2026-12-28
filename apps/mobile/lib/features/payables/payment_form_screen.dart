@@ -9,6 +9,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/date_field.dart';
 import '../../ui/widgets.dart';
 import '../accounts/account.dart';
+import '../accounts/last_used_account.dart';
 import '../agreements/receipt_attempts.dart';
 import '../agreements/receipt_kind_field.dart';
 import '../auth/auth_models.dart';
@@ -76,6 +77,21 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
           : (_kind == ReceiptKind.total
                 ? _remaining
                 : (Money.fromInput(_amount.text) ?? const Money(0))));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final suggested = await LastUsedAccount.suggest(
+        context,
+        widget.space.id,
+        AccountUse.payment,
+        _selectable,
+      );
+      if (mounted && _accountId == null) setState(() => _accountId = suggested);
+    });
+  }
 
   @override
   void dispose() {
@@ -147,6 +163,12 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
     switch (outcome.state) {
       case ReceiptAttemptState.confirmed:
         session.dataChanged();
+        LastUsedAccount.remember(
+          context,
+          widget.space.id,
+          AccountUse.payment,
+          outcome.attempt.accountId,
+        );
         Navigator.of(context).pop(outcome);
       case ReceiptAttemptState.rejected:
         setState(() {

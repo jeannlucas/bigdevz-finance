@@ -1,15 +1,29 @@
 class AppUser {
-  const AppUser({required this.id, required this.name, required this.email});
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.isOwner = false,
+    this.mustChangePassword = false,
+  });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] as int,
     name: json['name'] as String,
     email: json['email'] as String,
+    isOwner: json['is_owner'] == true,
+    mustChangePassword: json['must_change_password'] == true,
   );
 
   final int id;
   final String name;
   final String email;
+
+  /// Dono do Finance: libera o acesso de outras pessoas.
+  final bool isOwner;
+
+  /// Entrou com a senha provisória e ainda precisa criar a própria.
+  final bool mustChangePassword;
 }
 
 /// Espaço financeiro: PF (pessoal) ou PJ (empresa). Todo dado pertence a um.

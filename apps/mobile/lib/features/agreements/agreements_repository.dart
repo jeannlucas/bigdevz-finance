@@ -1,4 +1,5 @@
 import '../../core/api_client.dart';
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../payables/payable.dart' show RecurrencePreview;
 import 'agreement.dart';
@@ -19,9 +20,13 @@ class AgreementsRepository {
     int spaceId, {
     String status = 'open',
     int? categoryId,
+    DateTime? dueFrom,
+    DateTime? dueTo,
   }) async {
     final query = <String>['status=$status'];
     if (categoryId != null) query.add('category_id=$categoryId');
+    if (dueFrom != null) query.add('due_from=${toApiDate(dueFrom)}');
+    if (dueTo != null) query.add('due_to=${toApiDate(dueTo)}');
     final response = await _api.get(
       '/spaces/$spaceId/agreements?${query.join('&')}',
     );
@@ -110,6 +115,27 @@ class AgreementsRepository {
           as Map<String, dynamic>,
     );
   }
+
+  /// Receita já recebida: cadastra e recebe numa única confirmação. Reenviar
+  /// a mesma [idempotencyKey] não duplica o lançamento.
+  Future<Agreement> registerDirectIncome(
+    int spaceId, {
+    required int accountId,
+    required Money amount,
+    required String receivedOn,
+    required String description,
+    int? categoryId,
+    required String idempotencyKey,
+  }) async => Agreement.fromJson(
+    (await _api.post('/spaces/$spaceId/agreements/direct-income', {
+          'account_id': accountId,
+          'amount': amount.toApi(),
+          'received_on': receivedOn,
+          'description': description,
+          'category_id': ?categoryId,
+        }, idempotencyKey: idempotencyKey))['data']
+        as Map<String, dynamic>,
+  );
 
   Future<Installment> installment(int spaceId, int installmentId) async =>
       Installment.fromJson(

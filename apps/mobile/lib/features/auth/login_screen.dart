@@ -12,7 +12,10 @@ import 'password_recovery_dialog.dart';
 import 'session_controller.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.initialEmail});
+
+  /// Vem do link de convite.
+  final String? initialEmail;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -20,7 +23,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.initialEmail);
   final _password = TextEditingController();
   bool _submitting = false;
   bool _obscure = true;
@@ -262,19 +265,6 @@ class _LoginBrand extends StatelessWidget {
             ),
           ),
         ),
-        if (desktop)
-          const Positioned(
-            right: -28,
-            bottom: -54,
-            child: ExcludeSemantics(
-              child: GorillaSymbol(
-                size: 310,
-                color: Color(0xFFB7CBFF),
-                opacity: 0.13,
-                brightness: Brightness.dark,
-              ),
-            ),
-          ),
         Padding(
           padding: EdgeInsets.all(desktop ? 44 : 20),
           child: ConstrainedBox(
@@ -284,42 +274,7 @@ class _LoginBrand extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Row(
-                  children: [
-                    GorillaSymbol(
-                      size: 34,
-                      color: Colors.white,
-                      brightness: Brightness.dark,
-                    ),
-                    SizedBox(width: 12),
-                    Text(
-                      'BigDev',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '.Z',
-                      style: TextStyle(
-                        color: Color(0xFFADC2FF),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(width: 9),
-                    Text(
-                      'FINANCE',
-                      style: TextStyle(
-                        color: Color(0xFFCFD8F7),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
+                BrandFullLogo(height: desktop ? 52 : 40, darkBackground: true),
                 SizedBox(height: desktop ? 36 : 12),
                 Text(
                   'Finanças pessoais e da empresa, separadas.',

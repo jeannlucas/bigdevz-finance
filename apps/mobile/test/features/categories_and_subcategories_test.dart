@@ -1,7 +1,7 @@
 import 'package:bigdevz_finance/core/money.dart';
 import 'package:bigdevz_finance/features/categories/category.dart';
 import 'package:bigdevz_finance/features/categories/category_style_catalog.dart';
-import 'package:bigdevz_finance/features/summary/dashboard_charts.dart';
+import 'package:bigdevz_finance/features/summary/summary_cards.dart';
 import 'package:bigdevz_finance/features/summary/summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,7 +151,7 @@ void main() {
           MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: CategoryDistributionDonutCard(
+                child: CategoryBreakdownCard(
                   categories: CategoriesSummary(
                     expenses: summaryItems,
                     incomes: const [],

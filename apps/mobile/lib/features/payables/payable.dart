@@ -257,8 +257,8 @@ class Recurrence {
   const Recurrence({
     required this.id,
     required this.description,
-    required this.amount,
     required this.startDate,
+    this.amount,
     this.payee,
     this.endDate,
   });
@@ -267,7 +267,9 @@ class Recurrence {
     id: json['id'] as int,
     description: json['description'] as String,
     payee: json['payee'] as String?,
-    amount: Money.parse(json['amount'] as String),
+    amount: json['amount'] == null
+        ? null
+        : Money.parse(json['amount'] as String),
     startDate: json['start_date'] as String,
     endDate: json['end_date'] as String?,
   );
@@ -275,7 +277,9 @@ class Recurrence {
   final int id;
   final String description;
   final String? payee;
-  final Money amount;
+
+  /// Nulo em recorrência variável: cada ocorrência recebe o próprio valor.
+  final Money? amount;
   final String startDate;
   final String? endDate;
 }

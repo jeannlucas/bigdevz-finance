@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/text_formatters.dart';
 import '../../ui/app_tokens.dart';
 import 'category.dart';
+import 'category_style_catalog.dart';
 
 /// Badge visual para exibição elegante de categoria financeira.
 class CategoryBadge extends StatelessWidget {
@@ -22,6 +23,10 @@ class CategoryBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final catColor = category.colorValue;
+    final symbolColor = CategoryStyleCatalog.symbolColor(
+      catColor,
+      theme.brightness,
+    );
     final displayName = showFullPath ? category.fullName : category.name;
 
     if (compact) {
@@ -38,7 +43,7 @@ class CategoryBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(category.iconData, size: 11, color: catColor),
+            Icon(category.iconData, size: 13, color: symbolColor),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -71,12 +76,12 @@ class CategoryBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: catColor.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
-            child: Icon(category.iconData, size: 12, color: catColor),
+            child: Icon(category.iconData, size: 18, color: symbolColor),
           ),
           const SizedBox(width: 6),
           Flexible(

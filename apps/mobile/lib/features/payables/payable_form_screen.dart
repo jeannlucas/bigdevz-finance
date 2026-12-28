@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../core/text_formatters.dart';
 import '../../ui/app_tokens.dart';
 import '../../ui/date_field.dart';
+import '../../ui/draft_guard.dart';
 import '../../ui/installment_summary_card.dart';
 import '../../ui/widgets.dart';
 import '../agreements/receipt_attempt.dart' show ReceiptAttemptState;
@@ -53,6 +54,7 @@ Future<void> showPayableFormModal(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      enableDrag: false,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -480,8 +482,38 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
     }
   }
 
+  bool get _canSave => switch (_kind) {
+    _Kind.single => true,
+    _Kind.installment => _scheduleCurrent,
+    _Kind.recurring =>
+      _recurrenceCurrent && (_recurrence!.pastCount == 0 || _confirmPast),
+  };
+
+  /// Enter: vai ao próximo campo obrigatório vazio, revisa ou salva.
+  void _onEnter() {
+    final needsAmount = !(_kind == _Kind.recurring && _isVariable);
+    if (_description.text.trim().isEmpty) {
+      _descriptionFocus.requestFocus();
+    } else if (needsAmount && _amount.text.trim().isEmpty) {
+      _amountFocus.requestFocus();
+    } else if (_canSave) {
+      _save();
+    } else {
+      _preview();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DraftGuard(
+    isDirty: () =>
+        _pending == null &&
+        (_description.text.isNotEmpty ||
+            _payee.text.isNotEmpty ||
+            _amount.text.isNotEmpty),
+    child: _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final pending = _pending;
     final isDesktop = MediaQuery.sizeOf(context).width >= 640;
 
@@ -510,7 +542,7 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
                     tooltip: 'Fechar',
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ],
               ),
@@ -678,17 +710,13 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
                   '${fieldErrors.values.first}');
     final schedule = _schedule;
     final recurrence = _recurrence;
-    final canSave = switch (_kind) {
-      _Kind.single => true,
-      _Kind.installment => _scheduleCurrent,
-      _Kind.recurring =>
-        _recurrenceCurrent && (recurrence!.pastCount == 0 || _confirmPast),
-    };
+    final canSave = _canSave;
 
     final amountField = TextFormField(
       key: _amountKey,
       focusNode: _amountFocus,
       controller: _amount,
+      onFieldSubmitted: (_) => _onEnter(),
       decoration: InputDecoration(
         labelText: switch (_kind) {
           _Kind.single => 'Valor *',
@@ -727,6 +755,7 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
       key: _countKey,
       focusNode: _countFocus,
       controller: _count,
+      onFieldSubmitted: (_) => _onEnter(),
       decoration: InputDecoration(
         labelText: 'Número de parcelas *',
         errorText: fieldErrors['installment_count'],
@@ -798,6 +827,7 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
             key: _descriptionKey,
             focusNode: _descriptionFocus,
             controller: _description,
+            onFieldSubmitted: (_) => _onEnter(),
             inputFormatters: const [UpperCaseTextFormatter()],
             decoration: InputDecoration(
               labelText: 'Descrição *',
@@ -818,6 +848,7 @@ class _PayableFormScreenState extends State<PayableFormScreen> {
                 final isTextEnlarged = textScaler.scale(1.0) > 1.2;
                 return TextFormField(
                   controller: _payee,
+                  onFieldSubmitted: (_) => _onEnter(),
                   inputFormatters: const [UpperCaseTextFormatter()],
                   decoration: InputDecoration(
                     labelText: isTextEnlarged

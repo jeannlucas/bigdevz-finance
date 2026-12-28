@@ -140,6 +140,10 @@ class PayableCreationRecoveryTest extends TestCase
     private function today(string $date): void
     {
         Carbon::setTestNow(Carbon::parse($date.' 12:00:00', 'America/Sao_Paulo'));
+        // A pessoa seguiu usando o app: a sessão não venceu no intervalo.
+        if (isset($this->user)) {
+            $this->user->tokens()->update(['last_used_at' => now()]);
+        }
     }
 
     private function api(string $method, string $uri, array $data = [], array $headers = []): TestResponse

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bigdevz_finance/bootstrap.dart';
 import 'package:bigdevz_finance/features/auth/login_screen.dart';
+import 'package:bigdevz_finance/ui/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -92,9 +93,8 @@ void main() {
     await launchLogin(tester);
 
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('BigDev'), findsOneWidget);
-    expect(find.text('.Z'), findsOneWidget);
-    expect(find.text('FINANCE'), findsOneWidget);
+    expect(find.byType(BrandFullLogo), findsOneWidget);
+    expect(find.bySemanticsLabel('BigDev.Z Finance'), findsOneWidget);
     expect(
       find.text('Finanças pessoais e da empresa, separadas.'),
       findsOneWidget,

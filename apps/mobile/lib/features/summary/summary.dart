@@ -12,10 +12,13 @@ class SpaceSummary {
     required this.accountsCount,
     required this.agreementsCount,
     required this.overdueInstallments,
+    this.bankToCheck = 0,
     this.receivableDueNext30DaysTotal,
     this.archivedAccountsCount = 0,
     this.payables = PayablesSummary.empty,
     this.categories = CategoriesSummary.empty,
+    this.projection = const [],
+    this.monthly = const [],
   });
 
   factory SpaceSummary.fromJson(Map<String, dynamic> json) => SpaceSummary(
@@ -30,15 +33,24 @@ class SpaceSummary {
     accountsCount: json['accounts_count'] as int,
     agreementsCount: json['agreements_count'] as int,
     overdueInstallments: json['overdue_installments'] as int,
+    bankToCheck: json['bank_to_check_count'] as int? ?? 0,
     archivedAccountsCount: json['archived_accounts_count'] as int? ?? 0,
     payables: json['payables'] == null
         ? PayablesSummary.empty
         : PayablesSummary.fromJson(json['payables'] as Map<String, dynamic>),
-    categories: json['categories_summary'] == null
+    categories: json['month_categories_summary'] == null
         ? CategoriesSummary.empty
         : CategoriesSummary.fromJson(
-            json['categories_summary'] as Map<String, dynamic>,
+            json['month_categories_summary'] as Map<String, dynamic>,
           ),
+    projection: [
+      for (final item in json['projection'] as List? ?? const [])
+        ProjectionPoint.fromJson(item as Map<String, dynamic>),
+    ],
+    monthly: [
+      for (final item in json['monthly'] as List? ?? const [])
+        MonthResult.fromJson(item as Map<String, dynamic>),
+    ],
   );
 
   final Money balance;
@@ -49,14 +61,59 @@ class SpaceSummary {
   final int agreementsCount;
   final int overdueInstallments;
 
+  /// Movimentos do banco esperando conferência.
+  final int bankToCheck;
+
   /// Contas arquivadas: o saldo delas continua em [balance].
   final int archivedAccountsCount;
 
   /// A pagar: previsto e realizado, separados do saldo.
   final PayablesSummary payables;
 
-  /// Distribuição analítica por categoria (receitas e despesas).
+  /// O que foi efetivado no mês atual, por categoria.
   final CategoriesSummary categories;
+
+  /// Saldo previsto ao fim de cada dia, de hoje a hoje + 30.
+  final List<ProjectionPoint> projection;
+
+  /// Resultado dos últimos seis meses; o último é o atual.
+  final List<MonthResult> monthly;
+}
+
+class ProjectionPoint {
+  const ProjectionPoint({required this.date, required this.balance});
+
+  factory ProjectionPoint.fromJson(Map<String, dynamic> json) =>
+      ProjectionPoint(
+        date: json['date'] as String,
+        balance: Money.parse(json['balance'] as String),
+      );
+
+  final String date;
+  final Money balance;
+}
+
+/// Entradas e saídas efetivadas em um mês, sem transferências internas.
+class MonthResult {
+  const MonthResult({
+    required this.month,
+    required this.inflow,
+    required this.outflow,
+    required this.net,
+  });
+
+  factory MonthResult.fromJson(Map<String, dynamic> json) => MonthResult(
+    month: json['month'] as String,
+    inflow: Money.parse(json['inflow'] as String),
+    outflow: Money.parse(json['outflow'] as String),
+    net: Money.parse(json['net'] as String),
+  );
+
+  /// AAAA-MM.
+  final String month;
+  final Money inflow;
+  final Money outflow;
+  final Money net;
 }
 
 class PayablesSummary {

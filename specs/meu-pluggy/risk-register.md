@@ -1,0 +1,11 @@
+# Registro de Riscos — Meu Pluggy BYOC & Descontinuação OFX
+
+| ID | Risco | Severidade | Probabilidade | Mitigação |
+| :--- | :--- | :---: | :---: | :--- |
+| **RSK-01** | **Compatibilidade contratual (BYOC em app privado multiusuário):** Uso de contas pessoais `MeuPluggy` em servidor compartilhado (`DEC-PLG-017`). | **Alta** | Média | Manter integração opcional, sem comercialização, com credenciais estritamente individuais e validar formalmente com a Pluggy antes de qualquer abertura a terceiros. |
+| **RSK-02** | **Duplicidade histórica (OFX/Manual vs. Pluggy):** Transação já conciliada via OFX ser reimportada pela Pluggy. | **Alta** | Média | Tabela `external_transaction_identities` sem cascade delete + detector heurístico `(account_id, posted_at, amount_cents)` alertando na Caixa de Entrada. |
+| **RSK-03** | **Rate limit por IP compartilhado (360 req/min/IP):** Múltiplos usuários sincronizando simultaneamente na VPS. | **Média** | Média | Execução sequencial no `scheduler` com throttling conservador, cache de `apiKey` por 110 min e respeito estrito a `429 Retry-After`. |
+| **RSK-04** | **Vazamento de credenciais ou tokens em cache/logs:** `CACHE_STORE=database` expor `apiKey` em texto puro. | **Crítica** | Baixa | Criptografar `apiKey` no cache com `Crypt::encryptString()`, usar cast `'encrypted'` em `client_id`/`client_secret`, marcar `#[Hidden]` e sanitizar logs/exceções. |
+| **RSK-05** | **Perda de acesso a espaço PJ compartilhado:** Membro rebaixado/removido continuar sincronizando dados para o espaço. | **Alta** | Baixa | Validar permissão (`administrador`/`financeiro`) no `Space` antes de cada sync agendado; pausar vínculo automaticamente se revogado. |
+| **RSK-06** | **Expiração de consentimento Open Finance (`consentExpiresAt`):** Usuário achar que o Finance quebrou quando o banco expirou na Pluggy. | **Média** | Alta | Exibir status claro (`USER_AUTHORIZATION_EXPIRED`) e botão orientando reautorização direta no Meu Pluggy. |
+| **RSK-07** | **Perda de lógica financeira na remoção do OFX:** Quebrar regras de sugestão ou baixa ao remover `OfxReconciliationController`. | **Alta** | Baixa | Extrair `ReconciliationMatcherService` e migrar testes financeiros (`CP-01.1`) **antes** de remover qualquer arquivo OFX (`CP-01.2`). |

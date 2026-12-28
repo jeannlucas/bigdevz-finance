@@ -462,7 +462,11 @@ class FakePayablesApi {
           : p.paidCents > 0
           ? 'partial'
           : 'open',
-      'overdue': false,
+      'overdue':
+          p.dueDate.compareTo(today) < 0 &&
+          p.cancelReason == null &&
+          p.amountCents != null &&
+          p.paidCents < p.amountCents!,
       'plan': null,
       'recurrence_id': null,
       'card': p.kind == 'card_bill' ? {'id': 3, 'name': 'Cartão Azul'} : null,

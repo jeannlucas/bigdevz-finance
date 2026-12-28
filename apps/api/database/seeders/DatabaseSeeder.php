@@ -38,6 +38,8 @@ class DatabaseSeeder extends Seeder
             $user->update(['name' => 'Jeann Lucas']);
         }
 
+        $user->forceFill(['is_owner' => true])->save();
+
         $pf = $user->spaces()->where('kind', 'PF')->firstOrFail();
         $pj = $user->spaces()->where('kind', 'PJ')->firstOrFail();
 
@@ -179,7 +181,7 @@ class DatabaseSeeder extends Seeder
                 'seed-pf-pay-unimed',
                 CreatePayable::fingerprint(IdempotentOperations::PAYABLE, $space, $p4Data),
             );
-            $p4Payable = $space->payables()->where('description', $p4Data['description'])->firstOrFail();
+            $p4Payable = $space->payables()->where('description', mb_strtoupper($p4Data['description']))->firstOrFail();
             $payPayable->handle(
                 $user,
                 $space,
@@ -204,7 +206,7 @@ class DatabaseSeeder extends Seeder
                 'seed-pf-pay-enel',
                 CreatePayable::fingerprint(IdempotentOperations::PAYABLE, $space, $p5Data),
             );
-            $p5Payable = $space->payables()->where('description', $p5Data['description'])->firstOrFail();
+            $p5Payable = $space->payables()->where('description', mb_strtoupper($p5Data['description']))->firstOrFail();
             $payPayable->handle(
                 $user,
                 $space,
@@ -352,7 +354,7 @@ class DatabaseSeeder extends Seeder
                 'seed-pj-pay-folha',
                 CreatePayable::fingerprint(IdempotentOperations::PAYABLE, $space, $pj2Data),
             );
-            $pj2Payable = $space->payables()->where('description', $pj2Data['description'])->firstOrFail();
+            $pj2Payable = $space->payables()->where('description', mb_strtoupper($pj2Data['description']))->firstOrFail();
             $payPayable->handle(
                 $user,
                 $space,
@@ -407,7 +409,7 @@ class DatabaseSeeder extends Seeder
                 'seed-pj-pay-licenses',
                 CreatePayable::fingerprint(IdempotentOperations::PAYABLE, $space, $pj5Data),
             );
-            $pj5Payable = $space->payables()->where('description', $pj5Data['description'])->firstOrFail();
+            $pj5Payable = $space->payables()->where('description', mb_strtoupper($pj5Data['description']))->firstOrFail();
             $payPayable->handle(
                 $user,
                 $space,

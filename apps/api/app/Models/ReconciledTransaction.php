@@ -11,6 +11,8 @@ class ReconciledTransaction extends Model
         'space_id',
         'account_id',
         'fitid',
+        'source',
+        'external_identity_id',
         'amount_cents',
         'type',
         'posted_at',

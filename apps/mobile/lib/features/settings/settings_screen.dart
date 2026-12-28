@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/dates.dart';
 import '../../ui/app_brand.dart';
 import '../../ui/app_icons.dart';
+import '../access/access_screen.dart';
 import '../audit/audit_screen.dart';
 import '../auth/session_controller.dart';
 import '../categories/categories_screen.dart';
+import '../device/device_controller.dart';
+import '../device/device_settings.dart';
 import '../members/space_members_screen.dart';
 import '../period/accounting_period_dialog.dart';
-import '../planning/planning_screen.dart';
-import '../reconciliation/ofx_screen.dart';
+import '../integrations/presentation/financial_institutions_screen.dart';
+import '../integrations/presentation/integrations_screen.dart';
 import 'preferences_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -19,7 +23,6 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final preferences = context.watch<PreferencesController>();
 
     Future<void> onTogglePrivacy(bool value) async {
@@ -41,7 +44,9 @@ class SettingsScreen extends StatelessWidget {
       }
     }
 
-    final space = context.watch<SessionController?>()?.activeSpace;
+    final session = context.watch<SessionController?>();
+    final space = session?.activeSpace;
+    final device = context.watch<DeviceController?>();
     final hasTools = space != null && (space.isAdmin || space.isFinancial);
 
     void open(Widget screen) {
@@ -100,9 +105,34 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+      if (device != null)
+        _SettingsSection(
+          title: 'Notificações',
+          subtitle: 'Avisos no celular ou no computador.',
+          icon: AppIcons.notification,
+          tiles: [
+            if (device.isMobile && !device.installed)
+              const InstallSettingsTile(),
+            const PushSettingsTiles(),
+          ],
+        ),
     ];
 
     final spaceSections = [
+      if (session?.user?.isOwner ?? false)
+        _SettingsSection(
+          title: 'Acesso ao Finance',
+          subtitle: 'Só você, dono do Finance, vê esta parte.',
+          icon: AppIcons.lock,
+          tiles: [
+            _SettingsLink(
+              icon: Icons.person_add_alt_rounded,
+              title: 'Pessoas com acesso',
+              subtitle: 'Libere o acesso e veja quem está usando.',
+              onTap: () => open(const AccessScreen()),
+            ),
+          ],
+        ),
       if (space != null)
         _SettingsSection(
           title: 'Categorias',
@@ -119,21 +149,33 @@ class SettingsScreen extends StatelessWidget {
         ),
       if (hasTools) ...[
         _SettingsSection(
-          title: 'Ferramentas financeiras',
-          subtitle: 'Planejamento e conferência de extratos.',
+          title: 'Bancos e integrações',
+          subtitle: 'Instituições e conexões com serviços financeiros.',
           icon: AppIcons.wallet,
           tiles: [
             _SettingsLink(
-              icon: Icons.insights_rounded,
-              title: 'Fluxo de Caixa e Planejamento',
-              subtitle: 'Projete o saldo diário para 30, 60 ou 90 dias.',
-              onTap: () => open(PlanningScreen(space: space)),
+              icon: Icons.account_balance_rounded,
+              title: 'Instituições Financeiras',
+              subtitle: 'Agrupe suas contas bancárias e cartões por banco.',
+              onTap: () => open(
+                FinancialInstitutionsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
             ),
             _SettingsLink(
-              icon: Icons.receipt_long_rounded,
-              title: 'Conciliação Bancária OFX',
-              subtitle: 'Importe um extrato e confira as correspondências.',
-              onTap: () => open(OfxScreen(space: space)),
+              icon: Icons.hub_rounded,
+              title: 'Integrações',
+              subtitle: 'Conecte suas contas bancárias, cartões e serviços financeiros.',
+              onTap: () => open(
+                IntegrationsScreen(
+                  apiClient: context.read<ApiClient>(),
+                  activeSpaceId: space.id,
+                  activeSpaceLabel: space.name,
+                ),
+              ),
             ),
           ],
         ),
@@ -177,7 +219,7 @@ class SettingsScreen extends StatelessWidget {
       icon: AppIcons.info,
       tiles: [
         ListTile(
-          leading: GorillaSymbol(size: 28, color: theme.colorScheme.primary),
+          leading: const BrandSymbol(size: 32, padding: 3),
           title: const Text('BigDev.Z Finance'),
           subtitle: const Text(appVersionLabel),
         ),

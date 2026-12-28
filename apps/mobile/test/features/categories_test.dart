@@ -10,7 +10,7 @@ import 'package:bigdevz_finance/features/categories/categories_repository.dart';
 import 'package:bigdevz_finance/features/categories/category.dart';
 import 'package:bigdevz_finance/features/categories/category_badge.dart';
 import 'package:bigdevz_finance/features/categories/category_picker_field.dart';
-import 'package:bigdevz_finance/features/summary/dashboard_charts.dart';
+import 'package:bigdevz_finance/features/summary/summary_cards.dart';
 import 'package:bigdevz_finance/features/summary/summary.dart';
 import 'package:provider/provider.dart';
 
@@ -273,7 +273,7 @@ void main() {
       expect(find.text('Sem categoria'), findsOneWidget);
     });
 
-    testWidgets('CategoryDistributionDonutCard renders and toggles types', (
+    testWidgets('CategoryBreakdownCard renders and toggles types', (
       tester,
     ) async {
       const summary = CategoriesSummary(
@@ -311,10 +311,7 @@ void main() {
         const MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
-              child: CategoryDistributionDonutCard(
-                categories: summary,
-                obscure: false,
-              ),
+              child: CategoryBreakdownCard(categories: summary, obscure: false),
             ),
           ),
         ),
@@ -322,7 +319,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Distribuição por Categoria'), findsOneWidget);
+      expect(find.text('Categorias do mês'), findsOneWidget);
       expect(find.text('MORADIA'), findsOneWidget);
       expect(find.text('ALIMENTAÇÃO'), findsOneWidget);
       expect(find.text('R\$ 1.500,00'), findsOneWidget);

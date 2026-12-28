@@ -139,7 +139,7 @@ void main() {
       );
       await tapText('Entrar');
       expect(find.text('Saldo disponível'), findsOneWidget);
-      expect(find.text('Pessoal (PF)'), findsWidgets);
+      expect(find.text('PF'), findsWidgets);
 
       // 2. Conta PF nova com saldo inicial de R$ 1.000,00.
       await tapText('Contas');
@@ -338,7 +338,7 @@ void main() {
         buildApp(baseUrl: apiBaseUrl, storage: storage, client: network),
       );
       await settle();
-      expect(find.text('Empresa (PJ)'), findsWidgets);
+      expect(find.text('PJ'), findsWidgets);
       await tapText('PF');
       await tapText('Contas');
       await reveal('Conta IT $stamp');

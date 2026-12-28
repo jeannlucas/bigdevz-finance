@@ -15,6 +15,7 @@ class Agreement extends Model
     protected $fillable = [
         'kind',
         'is_variable',
+        'is_direct_income',
         'description',
         'amount_cents',
         'estimated_amount_cents',
@@ -37,6 +38,7 @@ class Agreement extends Model
         return [
             'kind' => 'string',
             'is_variable' => 'boolean',
+            'is_direct_income' => 'boolean',
             'amount_cents' => 'integer',
             'estimated_amount_cents' => 'integer',
             'total_cents' => 'integer',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/text_formatters.dart';
 import '../../ui/app_icons.dart';
@@ -48,6 +49,9 @@ class AccountsTab extends StatelessWidget {
         final active = accounts.where((a) => !a.isArchived).toList();
         final archived = accounts.where((a) => a.isArchived).toList();
         final total = Money(accounts.fold(0, (t, a) => t + a.balance.cents));
+        final monthChange = Money(
+          accounts.fold(0, (t, a) => t + (a.monthChange?.cents ?? 0)),
+        );
 
         final session = context.watch<SessionController?>();
         final canMoveCrossSpace =
@@ -173,14 +177,27 @@ class AccountsTab extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              obscure
-                                  ? r'Saldo total: R$ ••••••••'
-                                  : 'Saldo total: ${total.brl}',
-                              key: const ValueKey('accounts-total'),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              'Saldo total',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                obscure ? r'R$ ••••••••' : total.brl,
+                                key: const ValueKey('accounts-total'),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (!monthChange.isZero)
+                              Text(
+                                '${_signed(monthChange, obscure)} neste mês',
+                                style: theme.textTheme.bodyMedium,
+                              ),
                             const SizedBox(height: 4),
                             Text(
                               archived.isEmpty
@@ -385,28 +402,52 @@ class _AccountTile extends StatelessWidget {
     );
   }
 
-  String _formatSubtitle() {
+  String get _subtitle {
     if (account.isArchived) return 'Conta arquivada';
-    final lower = account.name.toLowerCase();
-    String? modalidade;
-    if (lower.contains('poupança') || lower.contains('poupanca')) {
-      modalidade = 'Poupança';
-    } else if (lower.contains('salário') || lower.contains('salario')) {
-      modalidade = 'Salário';
-    } else if (lower.contains('investimento') || lower.contains('pagamento')) {
-      modalidade = 'Investimento';
-    } else if (lower.contains('corrente')) {
-      modalidade = 'Corrente';
-    }
-    return modalidade != null
-        ? '$modalidade · Saldo disponível'
-        : 'Saldo disponível';
+    final last = account.lastMovementDate;
+    if (last == null) return 'Sem lançamentos ainda';
+    return switch (daysFromToday(parseApiDate(last))) {
+      0 => 'Último lançamento hoje',
+      -1 => 'Último lançamento ontem',
+      _ => 'Último lançamento em ${formatDateBr(last)}',
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isScaled = MediaQuery.textScalerOf(context).scale(1.0) >= 1.5;
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final change = account.monthChange;
+    final identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          toFinancialUpper(account.name),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        Text(_subtitle, style: secondary),
+      ],
+    );
+    final value = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        MoneyText(
+          account.balance,
+          obscure: obscure,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: account.balance.isNegative && !obscure
+                ? theme.colorScheme.error
+                : null,
+          ),
+        ),
+        if (change != null && !change.isZero)
+          Text('${_signed(change, obscure)} no mês', style: secondary),
+      ],
+    );
 
     return Card(
       key: ValueKey('account-${account.id}'),
@@ -428,69 +469,20 @@ class _AccountTile extends StatelessWidget {
                       children: [
                         _buildLeading(theme),
                         const SizedBox(width: AppTokens.p12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                toFinancialUpper(account.name),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                _formatSubtitle(),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        Expanded(child: identity),
                       ],
                     ),
                     const SizedBox(height: AppTokens.p8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: MoneyText(
-                        account.balance,
-                        obscure: obscure,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
+                    Align(alignment: Alignment.centerRight, child: value),
                   ],
                 )
               : Row(
                   children: [
                     _buildLeading(theme),
                     const SizedBox(width: AppTokens.p12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            toFinancialUpper(account.name),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            _formatSubtitle(),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    Expanded(child: identity),
                     const SizedBox(width: AppTokens.p8),
-                    MoneyText(
-                      account.balance,
-                      obscure: obscure,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    value,
                   ],
                 ),
         ),
@@ -498,3 +490,7 @@ class _AccountTile extends StatelessWidget {
     );
   }
 }
+
+String _signed(Money value, bool obscure) =>
+    '${value.isNegative ? '-' : '+'} '
+    '${obscure ? r'R$ ••••••••' : Money(value.cents.abs()).brl}';

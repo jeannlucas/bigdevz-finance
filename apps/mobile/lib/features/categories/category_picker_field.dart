@@ -138,11 +138,13 @@ class _CategoryPickerFieldState extends State<CategoryPickerField> {
 
   Future<void> _showCreateCategoryDialog() async {
     final nameCtrl = TextEditingController();
-    String selectedIcon = 'home';
+    String selectedIcon = 'category';
     String selectedColor = CategoryStyleCatalog.getDefaultColorHex(
-      'home',
+      'category',
       type: widget.type,
     );
+    // Depois de uma escolha manual, o nome não troca mais o ícone.
+    bool iconPicked = false;
     int? selectedParentId;
 
     final potentialParents =
@@ -171,6 +173,15 @@ class _CategoryPickerFieldState extends State<CategoryPickerField> {
                       controller: nameCtrl,
                       autofocus: true,
                       inputFormatters: const [UpperCaseTextFormatter()],
+                      onChanged: (name) {
+                        if (iconPicked) return;
+                        final info = CategoryStyleCatalog.suggestForName(name);
+                        if (info == null) return;
+                        setDialogState(() {
+                          selectedIcon = info.id;
+                          selectedColor = info.defaultColorHex;
+                        });
+                      },
                       decoration: const InputDecoration(
                         labelText: 'Nome da Categoria',
                         hintText: 'Ex: Energia, Mercado...',
@@ -212,10 +223,14 @@ class _CategoryPickerFieldState extends State<CategoryPickerField> {
                       selectedIcon: selectedIcon,
                       selectedColor: selectedColor,
                       type: widget.type,
-                      onIconChanged: (icon) =>
-                          setDialogState(() => selectedIcon = icon),
-                      onColorChanged: (col) =>
-                          setDialogState(() => selectedColor = col),
+                      onIconChanged: (icon) => setDialogState(() {
+                        selectedIcon = icon;
+                        iconPicked = true;
+                      }),
+                      onColorChanged: (col) => setDialogState(() {
+                        selectedColor = col;
+                        iconPicked = true;
+                      }),
                     ),
                   ],
                 ),

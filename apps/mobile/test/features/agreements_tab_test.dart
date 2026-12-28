@@ -137,37 +137,24 @@ void main() {
   }
 
   testWidgets(
-    'exibe título "Contas a receber", botão "Nova conta a receber" e filtros corretos',
+    'exibe título "A receber", botão "Nova conta a receber" e filtros corretos',
     (tester) async {
       await pumpTab(tester, agreements: [], totalCount: 2);
 
       // Ações e títulos no cabeçalho
-      expect(find.text('Contas a receber'), findsOneWidget);
+      expect(find.text('A receber'), findsOneWidget);
       expect(find.text('Nova conta a receber'), findsOneWidget);
 
-      // Chips de filtro (com scroll horizontal na barra de filtros)
-      final scrollable = find.byType(Scrollable).first;
-      expect(find.text('Em aberto'), findsOneWidget);
-      expect(find.text('Vencidas'), findsOneWidget);
-      expect(find.text('Hoje'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Próximos 30 dias'),
-        100,
-        scrollable: scrollable,
-      );
-      expect(find.text('Próximos 30 dias'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Recebidas'),
-        100,
-        scrollable: scrollable,
-      );
-      expect(find.text('Recebidas'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Todas'),
-        100,
-        scrollable: scrollable,
-      );
-      expect(find.text('Todas'), findsOneWidget);
+      for (final filter in [
+        'Em aberto',
+        'Vencidas',
+        'Hoje',
+        'Próximos 30 dias',
+        'Recebidas',
+        'Todas',
+      ]) {
+        expect(find.widgetWithText(ChoiceChip, filter), findsOneWidget);
+      }
 
       // Estado vazio com totalCount > 0: orienta outro filtro e oferece "Ver todas"
       expect(find.text('Nenhuma conta a receber neste filtro'), findsOneWidget);
@@ -264,7 +251,7 @@ void main() {
     );
 
     expect(find.text('CONSULTORIA FINANCEIRA'), findsNWidgets(2));
-    expect(find.text('1 conta a receber'), findsOneWidget);
+    expect(find.text('2 contas a receber'), findsOneWidget);
 
     // Toca no filtro "Vencidas"
     await tester.tap(find.widgetWithText(ChoiceChip, 'Vencidas'));
@@ -314,7 +301,7 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            expect(find.text('Contas a receber'), findsOneWidget);
+            expect(find.text('A receber'), findsOneWidget);
             expect(find.text('Nova conta a receber'), findsOneWidget);
             expect(find.text('Em aberto'), findsOneWidget);
 

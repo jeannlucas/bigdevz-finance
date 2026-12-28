@@ -3,56 +3,125 @@ import 'package:flutter/material.dart';
 import 'app_tokens.dart';
 
 /// Identidade visual oficial BigDev.Z Finance.
-/// Utiliza o símbolo fiel do gorila recortado das referências oficiais da marca
-/// e tipografia alinhada à direção fintech.
+/// Utiliza os assets PNG transparentes em `assets/brand/` com preservação de
+/// proporções, variantes claras/escuras e dimensões explícitas.
 class AppBrand {
-  static const String gorillaWhiteAsset = 'assets/brand/gorilla_white.png';
-  static const String gorillaDarkAsset = 'assets/brand/gorilla_dark.png';
+  static const String fullLogoAsset = 'assets/brand/logo-bigdevz-finance.png';
+  static const String fullLogoDarkAsset =
+      'assets/brand/logo-bigdevz-finance-dark.png';
+  static const String symbolAsset = 'assets/brand/symbol-finance.png';
+  static const String symbolWhiteAsset =
+      'assets/brand/symbol-finance-white.png';
 
-  /// Retorna o asset adequado para o brilho do contexto ou da superfície.
-  static String assetFor(Brightness brightness) =>
-      brightness == Brightness.dark ? gorillaWhiteAsset : gorillaDarkAsset;
+  /// Razão de aspecto original de `logo-bigdevz-finance.png` (1055x358).
+  static const double fullLogoAspectRatio = 1055 / 358;
+
+  /// Cor teal oficial do símbolo e da palavra FINANCE na marca.
+  static const Color brandTeal = Color(0xFF177864);
+
+  /// Variante clara do teal, para leitura sobre fundos escuros.
+  static const Color brandTealOnDark = Color(0xFF34C3A3);
+
+  static Color tealFor(Brightness brightness) =>
+      brightness == Brightness.dark ? brandTealOnDark : brandTeal;
 }
 
-/// Símbolo do gorila oficial isolado com proporções e fidelidade preservadas.
-class GorillaSymbol extends StatelessWidget {
-  const GorillaSymbol({
+/// Símbolo isolado oficial do BigDev.Z Finance com fundo transparente real.
+class BrandSymbol extends StatelessWidget {
+  const BrandSymbol({
     super.key,
     this.size = 24,
-    this.color,
+    this.padding = 0,
+    this.borderRadius,
     this.opacity = 1.0,
-    this.brightness,
+    this.showBorder = false,
+    this.monochromeWhite = false,
   });
 
   final double size;
-  final Color? color;
+  final double padding;
+  final double? borderRadius;
   final double opacity;
-  final Brightness? brightness;
+  final bool showBorder;
+  final bool monochromeWhite;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBrightness = brightness ?? Theme.of(context).brightness;
-    final asset = AppBrand.assetFor(effectiveBrightness);
+    final innerSize = (size - padding * 2).clamp(8.0, size);
+    final onDark = Theme.of(context).brightness == Brightness.dark;
+    final tinted = onDark && !monochromeWhite;
 
-    Widget image = Image.asset(
-      asset,
-      width: size * 1.12, // Razão de aspecto original 213x190
+    Widget symbol = SizedBox(
+      width: size,
       height: size,
-      fit: BoxFit.contain,
-      color: color,
-      colorBlendMode: color != null ? BlendMode.srcIn : null,
-      filterQuality: FilterQuality.high,
+      child: Padding(
+        padding: EdgeInsets.all(padding),
+        child: Image.asset(
+          monochromeWhite || tinted
+              ? AppBrand.symbolWhiteAsset
+              : AppBrand.symbolAsset,
+          color: tinted ? AppBrand.brandTealOnDark : null,
+          width: innerSize,
+          height: innerSize,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          semanticLabel: 'Símbolo BigDev.Z Finance',
+        ),
+      ),
     );
 
     if (opacity < 1.0) {
-      image = Opacity(opacity: opacity, child: image);
+      symbol = Opacity(opacity: opacity, child: symbol);
     }
 
-    return image;
+    return symbol;
   }
 }
 
-/// Cabeçalho da marca: Gorila + BigDev.Z + FINANCE.
+/// Logo horizontal completa oficial (`BIGDEV.Z FINANCE`) com fundo transparente
+/// e seleção automática entre variante clara e escura.
+class BrandFullLogo extends StatelessWidget {
+  const BrandFullLogo({
+    super.key,
+    this.height = 44,
+    this.horizontalPadding = 0,
+    this.verticalPadding = 0,
+    this.borderRadius = AppTokens.r12,
+    this.showBorder = false,
+    this.darkBackground,
+  });
+
+  final double height;
+  final double horizontalPadding;
+  final double verticalPadding;
+  final double borderRadius;
+  final bool showBorder;
+  final bool? darkBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    final useDark =
+        darkBackground ?? (Theme.of(context).brightness == Brightness.dark);
+    final imageWidth = height * AppBrand.fullLogoAspectRatio;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: verticalPadding,
+      ),
+      child: Image.asset(
+        useDark ? AppBrand.fullLogoDarkAsset : AppBrand.fullLogoAsset,
+        width: imageWidth,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        semanticLabel: 'BigDev.Z Finance',
+      ),
+    );
+  }
+}
+
+/// Cabeçalho da marca para AppBar/TopBar (compacto) ou áreas expandidas.
 /// Otimizado para caber confortavelmente na AppBar sem competir com o seletor PF/PJ.
 class BrandHeader extends StatelessWidget {
   const BrandHeader({super.key, this.compact = false});
@@ -61,34 +130,21 @@ class BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!compact) {
+      return const BrandFullLogo(height: 40, showBorder: true);
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryTextColor = isDark ? Colors.white : AppTokens.brandText;
     final secondaryTextColor = isDark
         ? const Color(0xFF94A3B8)
-        : const Color(0xFF64748B);
+        : AppBrand.brandTeal;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Símbolo do gorila com container de contraste discreto
-        Container(
-          width: compact ? 32 : 36,
-          height: compact ? 32 : 36,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF4FE),
-            borderRadius: BorderRadius.circular(AppTokens.r8),
-            border: Border.all(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFDBEAFE),
-              width: 1,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: GorillaSymbol(
-            size: compact ? 18 : 20,
-            color: isDark ? Colors.white : AppTokens.brandSeed,
-          ),
-        ),
+        const BrandSymbol(size: 32, padding: 3, borderRadius: AppTokens.r8),
         const SizedBox(width: 8),
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -101,7 +157,7 @@ class BrandHeader extends StatelessWidget {
                   'BigDev',
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: compact ? 15 : 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: primaryTextColor,
                     letterSpacing: -0.4,
@@ -112,9 +168,9 @@ class BrandHeader extends StatelessWidget {
                   '.Z',
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: compact ? 15 : 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w900,
-                    color: AppTokens.brandSeed,
+                    color: AppBrand.tealFor(Theme.of(context).brightness),
                     letterSpacing: -0.4,
                     height: 1.1,
                   ),
@@ -125,7 +181,7 @@ class BrandHeader extends StatelessWidget {
               'FINANCE',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: compact ? 8.5 : 9.5,
+                fontSize: 8.5,
                 fontWeight: FontWeight.w700,
                 color: secondaryTextColor,
                 letterSpacing: 1.6,
@@ -139,12 +195,13 @@ class BrandHeader extends StatelessWidget {
   }
 }
 
-/// Marca-d'água decorativa com o gorila oficial para cartões bancários.
+/// Marca-d'água decorativa para cartões financeiros usando o símbolo
+/// monocromático branco transparente com baixa opacidade.
 class BrandWatermark extends StatelessWidget {
   const BrandWatermark({
     super.key,
     this.size = 140,
-    this.opacity = 0.07,
+    this.opacity = 0.03,
     this.color = Colors.white,
   });
 
@@ -155,18 +212,18 @@ class BrandWatermark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      right: -20,
-      bottom: -20,
+      right: -size * 0.14,
+      bottom: -size * 0.14,
       child: IgnorePointer(
         child: Opacity(
-          opacity: opacity,
+          opacity: opacity.clamp(0.02, 0.05),
           child: Image.asset(
-            AppBrand.gorillaWhiteAsset,
-            width: size * 1.12,
+            AppBrand.symbolWhiteAsset,
+            width: size,
             height: size,
             fit: BoxFit.contain,
-            color: color,
-            colorBlendMode: BlendMode.srcIn,
+            filterQuality: FilterQuality.high,
+            excludeFromSemantics: true,
           ),
         ),
       ),
@@ -186,7 +243,12 @@ class CardBrandSignature extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        GorillaSymbol(size: 14, color: color),
+        const BrandSymbol(
+          size: 16,
+          padding: 0,
+          opacity: 0.85,
+          monochromeWhite: true,
+        ),
         const SizedBox(width: 6),
         Text(
           'BIGDEV.Z',

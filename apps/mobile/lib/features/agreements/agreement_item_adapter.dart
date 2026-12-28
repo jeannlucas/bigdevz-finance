@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart' show DateUtils;
+
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/text_formatters.dart';
 import '../../ui/financial/financial_item_view.dart';
@@ -107,6 +110,26 @@ class AgreementInstallmentItemAdapter implements FinancialItemView {
 
   final Agreement agreement;
   final Installment installment;
+
+  /// A API filtra contratos; a lista mostra parcelas. Aplica o mesmo filtro
+  /// de situação à parcela, para não exibir quitadas em "Em aberto".
+  bool matchesStatus(String status, {DateTime? now}) {
+    if (status == 'all') return true;
+    if (agreement.isCancelled) return false;
+    if (status == 'paid') return isSettled;
+    if (isSettled) return false;
+
+    final today = DateUtils.dateOnly(now ?? DateTime.now());
+    final due = parseApiDate(installment.dueDate);
+    return switch (status) {
+      'overdue' => isOverdue,
+      'today' => DateUtils.isSameDay(due, today),
+      'next_30_days' =>
+        due.isAfter(today) &&
+            !due.isAfter(DateTime(today.year, today.month, today.day + 30)),
+      _ => true,
+    };
+  }
 
   @override
   int get id => installment.id;

@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Payables\GenerateObligations;
+use App\Actions\Spaces\SpaceOverview;
 use App\Domain\Receivables\Money;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SpaceResource;
+use App\Models\PluggyImportedTransaction;
 use App\Models\Space;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class SpaceController extends Controller
@@ -21,11 +24,13 @@ class SpaceController extends Controller
     }
 
     /** Saldo efetivado e valores a receber do espaço; previsões não somam ao saldo. */
-    public function summary(Request $request, string $space): JsonResponse
+    public function summary(Request $request, SpaceOverview $overview, string $space): JsonResponse
     {
         $space = $this->space($request, $space);
         $accounts = $space->accounts()->withSum('movements', 'amount_cents')->get();
-        $installments = $space->installments()->get();
+        $installments = $space->installments()->with('agreement')->get();
+        // Cadastro cancelado não é pendência; o que já foi recebido nele continua contado.
+        $activeInstallments = $installments->reject(fn ($item) => $item->agreement->isCancelled());
         $today = GenerateObligations::today();
         $until = Carbon::parse($today)->addDays(30)->toDateString();
         $upcomingReceivables = $space->installments()
@@ -34,23 +39,34 @@ class SpaceController extends Controller
             ->whereHas('agreement', fn ($query) => $query->whereNull('cancelled_at'))
             ->get();
 
+        $balance = Money::sum($accounts->map(fn ($account) => $account->balanceCents()));
+
         return response()->json(['data' => [
             'space' => new SpaceResource($space),
-            'balance' => Money::sum($accounts->map(fn ($account) => $account->balanceCents())),
+            'balance' => $balance,
+            'projection' => $overview->projection($space, $balance),
+            'monthly' => $overview->monthly($space),
             // O saldo inclui contas arquivadas: arquivar não zera nem transfere dinheiro.
             'accounts_count' => $accounts->count(),
             'active_accounts_count' => $accounts->filter(fn ($account) => ! $account->isArchived())->count(),
             'archived_accounts_count' => $accounts->filter(fn ($account) => $account->isArchived())->count(),
             'agreements_count' => $space->agreements()->count(),
             'received_total' => Money::sum($installments->pluck('received_cents')),
-            'receivable_remaining' => Money::sum($installments->map(fn ($item) => $item->remainingCents())),
+            'receivable_remaining' => Money::sum($activeInstallments->map(fn ($item) => $item->remainingCents())),
             'receivable_due_next_30_days_total' => Money::sum($upcomingReceivables->map(fn ($item) => $item->remainingCents())),
-            'overdue_installments' => $installments->filter(fn ($item) => $item->isOverdue())->count(),
+            'overdue_installments' => $activeInstallments->filter(fn ($item) => $item->isOverdue())->count(),
+            // Movimentos do banco esperando a conferência da pessoa.
+            'bank_to_check_count' => PluggyImportedTransaction::where('space_id', $space->id)->toCheck()->count(),
             // A pagar: previsto, separado do saldo (obrigação não reduz saldo).
             'payables' => $this->payables($space, $today, $until),
             'categories_summary' => [
                 'expenses' => $this->expenseCategoriesSummary($space),
                 'incomes' => $this->incomeCategoriesSummary($space),
+            ],
+            // Só o que foi efetivado no mês atual; o anterior soma todos os cadastros.
+            'month_categories_summary' => [
+                'expenses' => $this->groupByParent($overview->monthCategories($space, 'out')),
+                'incomes' => $this->groupByParent($overview->monthCategories($space, 'in')),
             ],
         ]]);
     }
@@ -109,49 +125,7 @@ class SpaceController extends Controller
             ->havingRaw('COALESCE(SUM(payables.amount_cents), 0) > 0')
             ->get();
 
-        $groups = [];
-        foreach ($rows as $row) {
-            $isSubcategory = ! empty($row->parent_id);
-            $groupId = $isSubcategory ? (int) $row->parent_id : (int) $row->category_id;
-            $groupName = $isSubcategory ? $row->parent_name : $row->category_name;
-            $groupIcon = $isSubcategory ? $row->parent_icon : $row->category_icon;
-            $groupColor = $isSubcategory ? $row->parent_color : $row->category_color;
-
-            if (! isset($groups[$groupId])) {
-                $groups[$groupId] = [
-                    'id' => $groupId,
-                    'name' => $groupName,
-                    'icon' => $groupIcon,
-                    'color' => $groupColor,
-                    'total_cents' => 0,
-                    'composition' => [],
-                ];
-            }
-
-            $groups[$groupId]['total_cents'] += (int) $row->total_cents;
-            $groups[$groupId]['composition'][] = [
-                'id' => (int) $row->category_id,
-                'name' => $row->category_name,
-                'icon' => $row->category_icon,
-                'color' => $row->category_color,
-                'is_parent' => ! $isSubcategory,
-                'is_direct' => ! $isSubcategory,
-                'total' => Money::formatAggregate((int) $row->total_cents),
-                'total_cents' => (int) $row->total_cents,
-            ];
-        }
-
-        return collect($groups)
-            ->map(function ($group) {
-                $group['total'] = Money::formatAggregate($group['total_cents']);
-                $group['has_children'] = count(array_filter($group['composition'], fn ($c) => ! $c['is_parent'])) > 0;
-                usort($group['composition'], fn ($a, $b) => $b['total_cents'] <=> $a['total_cents']);
-
-                return $group;
-            })
-            ->sortByDesc('total_cents')
-            ->values()
-            ->all();
+        return $this->groupByParent($rows);
     }
 
     private function incomeCategoriesSummary(Space $space): array
@@ -160,6 +134,7 @@ class SpaceController extends Controller
             ->leftJoin('categories as c', 'agreements.category_id', '=', 'c.id')
             ->leftJoin('categories as p', 'c.parent_id', '=', 'p.id')
             ->where('agreements.space_id', $space->id)
+            ->whereNull('agreements.cancelled_at')
             ->select(
                 DB::raw('COALESCE(c.id, 0) as category_id'),
                 DB::raw("COALESCE(c.name, 'Outros / Sem categoria') as category_name"),
@@ -184,6 +159,12 @@ class SpaceController extends Controller
             ->havingRaw('COALESCE(SUM(agreements.total_cents), 0) > 0')
             ->get();
 
+        return $this->groupByParent($rows);
+    }
+
+    /** Soma subcategorias na categoria principal, guardando a composição. */
+    private function groupByParent(Collection $rows): array
+    {
         $groups = [];
         foreach ($rows as $row) {
             $isSubcategory = ! empty($row->parent_id);

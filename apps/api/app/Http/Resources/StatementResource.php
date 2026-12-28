@@ -15,7 +15,10 @@ class StatementResource extends JsonResource
         $direction = $this->amount_cents >= 0 ? 'credit' : 'debit';
         $type = $this->resolveType();
         $description = $this->resolveDescription($type);
-        $category = $this->category ?? $this->receipt?->installment?->agreement?->category ?? $this->payment?->payable?->category;
+        $installment = ($this->receipt ?? $this->receiptReversal?->receipt)?->installment;
+        $payable = ($this->payment ?? $this->paymentReversal?->payment)?->payable;
+        $transfer = $this->transfer ?? $this->transferReversal?->transfer;
+        $category = $this->category ?? $installment?->agreement?->category ?? $payable?->category;
 
         return [
             'id' => $this->id,
@@ -29,8 +32,29 @@ class StatementResource extends JsonResource
             'direction' => $direction,
             'type' => $type,
             'description' => $description,
+            // Nome do cadastro, sem o tipo da movimentação na frente.
+            'name' => $installment?->agreement?->description ?? $payable?->description,
+            'flow' => $this->flow(),
+            'payable_id' => $payable?->id,
+            'agreement_id' => $installment?->agreement_id,
+            'installment_id' => $installment?->id,
+            'transfer_id' => $transfer?->id,
+            'counterpart_name' => $this->counterpartName(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
+    }
+
+    /** A outra conta da transferência, vista a partir desta. */
+    private function counterpartName(): ?string
+    {
+        $transfer = $this->transfer ?? $this->transferReversal;
+        if ($transfer === null) {
+            return null;
+        }
+
+        return $transfer->source_account_id === $this->account_id
+            ? $transfer->destinationAccount?->name
+            : $transfer->sourceAccount?->name;
     }
 
     private function resolveType(): string

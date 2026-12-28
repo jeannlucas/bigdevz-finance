@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'features/auth/first_access_screen.dart';
+import 'features/auth/idle_guard.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/session_controller.dart';
 import 'features/auth/password_recovery_dialog.dart';
@@ -11,9 +13,10 @@ import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
 class FinanceApp extends StatefulWidget {
-  const FinanceApp({super.key, this.recoveryLink});
+  const FinanceApp({super.key, this.recoveryLink, this.inviteEmail});
 
   final ({String email, String token})? recoveryLink;
+  final String? inviteEmail;
 
   @override
   State<FinanceApp> createState() => _FinanceAppState();
@@ -21,6 +24,7 @@ class FinanceApp extends StatefulWidget {
 
 class _FinanceAppState extends State<FinanceApp> {
   late var _recoveryLink = widget.recoveryLink;
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +32,8 @@ class _FinanceAppState extends State<FinanceApp> {
     final link = _recoveryLink;
     return MaterialApp(
       title: 'BigDev.Z Finance',
+      navigatorKey: _navigator,
+      builder: (_, child) => IdleGuard(navigator: _navigator, child: child!),
       debugShowCheckedModeBanner: false,
       themeMode: preferences?.themeMode ?? ThemeMode.system,
       theme: buildTheme(Brightness.light),
@@ -48,13 +54,15 @@ class _FinanceAppState extends State<FinanceApp> {
                 ),
               ),
             )
-          : const _SessionGate(),
+          : _SessionGate(inviteEmail: widget.inviteEmail),
     );
   }
 }
 
 class _SessionGate extends StatelessWidget {
-  const _SessionGate();
+  const _SessionGate({this.inviteEmail});
+
+  final String? inviteEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +79,8 @@ class _SessionGate extends StatelessWidget {
           ),
         ),
       ),
-      SessionStatus.signedOut => const LoginScreen(),
+      SessionStatus.signedOut => LoginScreen(initialEmail: inviteEmail),
+      SessionStatus.firstAccess => const FirstAccessScreen(),
       SessionStatus.signedIn => const HomeShell(),
     };
   }

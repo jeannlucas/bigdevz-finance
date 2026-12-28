@@ -146,11 +146,11 @@ void main() {
 
           expect(find.text('Notificações e Vencimentos'), findsOneWidget);
           expect(find.text('INTERNET FIBRA'), findsOneWidget);
-          expect(find.text('Marcar como lido'), findsOneWidget);
-          expect(find.byTooltip('Dispensar aviso'), findsOneWidget);
+          expect(find.text('Marcar como lida'), findsOneWidget);
+          expect(find.text('Dispensar'), findsOneWidget);
 
           // Marca como lido
-          await tester.tap(find.text('Marcar como lido'));
+          await tester.tap(find.text('Marcar como lida'));
           await tester.pumpAndSettle();
 
           // Confirma que a chamada para /read foi enviada
@@ -158,10 +158,10 @@ void main() {
             (r) => r.url.path == '/api/spaces/1/alerts/payable:42:overdue/read',
           );
           expect(readReq.method, 'POST');
-          expect(find.text('Lido'), findsOneWidget);
+          expect(find.text('Lida'), findsOneWidget);
 
           // Dispensa o aviso
-          await tester.tap(find.byTooltip('Dispensar aviso'));
+          await tester.tap(find.text('Dispensar'));
           await tester.pumpAndSettle();
 
           // Confirma que a chamada para /dismiss foi enviada

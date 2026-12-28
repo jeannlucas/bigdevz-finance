@@ -28,6 +28,16 @@ class AccountResource extends JsonResource
                 fn () => $this->resource->getAttributes()['movements_min_effective_date'] === null
                     ? null : substr((string) $this->resource->getAttributes()['movements_min_effective_date'], 0, 10),
             ),
+            // Variação efetivada no mês atual, transferências incluídas.
+            'month_change' => $this->when(
+                array_key_exists('month_change_cents', $this->resource->getAttributes()),
+                fn () => Money::formatAggregate((int) $this->resource->getAttributes()['month_change_cents']),
+            ),
+            'last_movement_date' => $this->when(
+                array_key_exists('movements_max_effective_date', $this->resource->getAttributes()),
+                fn () => $this->resource->getAttributes()['movements_max_effective_date'] === null
+                    ? null : substr((string) $this->resource->getAttributes()['movements_max_effective_date'], 0, 10),
+            ),
             'opening_adjustments' => AccountOpeningAdjustmentResource::collection($this->whenLoaded('openingAdjustments')),
         ];
     }

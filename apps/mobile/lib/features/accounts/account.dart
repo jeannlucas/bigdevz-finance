@@ -13,6 +13,8 @@ class Account {
     this.firstMovementDate,
     this.openingAdjustments = const [],
     this.wiseCurrencies = const [],
+    this.monthChange,
+    this.lastMovementDate,
   });
 
   factory Account.fromJson(Map<String, dynamic> json) => Account(
@@ -24,6 +26,11 @@ class Account {
     balance: Money.parse(json['balance'] as String),
     archivedAt: json['archived_at'] as String?,
     firstMovementDate: json['first_movement_date'] as String?,
+    monthChange: switch (json['month_change']) {
+      final String value => Money.parse(value),
+      _ => null,
+    },
+    lastMovementDate: json['last_movement_date'] as String?,
     wiseCurrencies: (json['wise_currencies'] as List? ?? const [])
         .map((item) => WiseCurrency.fromJson(item as Map<String, dynamic>))
         .toList(),
@@ -51,6 +58,10 @@ class Account {
   final List<OpeningAdjustment> openingAdjustments;
 
   final List<WiseCurrency> wiseCurrencies;
+
+  /// Quanto o saldo mudou no mês atual, transferências incluídas.
+  final Money? monthChange;
+  final String? lastMovementDate;
 
   bool get isArchived => archivedAt != null;
 }
