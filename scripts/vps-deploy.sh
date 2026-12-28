@@ -556,7 +556,12 @@ perform_rollback() {
   if [ "$exit_code" -eq 0 ]; then
     return
   fi
-  if [ "$MIGRATIONS_RAN" -eq 1 ]; then
+  if [ "$DEPLOY_HEALTH_PASSED" -eq 1 ]; then
+    sentinela_notify deploy.failed "Deploy $DEPLOY_TAG" --severity critical \
+      --summary "Release no ar, mas uma conferência final falhou. Verifique a entrada no app." \
+      --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" --field "Código de saída=$exit_code" \
+      --field "Responsável=$(sentinela_actor)"
+  elif [ "$MIGRATIONS_RAN" -eq 1 ]; then
     sentinela_notify deploy.failed "Deploy $DEPLOY_TAG" --severity critical \
       --summary "Falhou após as migrações: o banco pode ter sido alterado. Recuperação manual necessária; novos deploys bloqueados." \
       --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" --field "Código de saída=$exit_code" \
@@ -746,6 +751,14 @@ safe_write_marker "$MARCADOR_TAG" "$DEPLOY_TAG"
 safe_write_marker "$MARCADOR_COMMIT" "$TARGET_SHA"
 safe_write_marker "$MARCADOR_DIGEST" "$FINANCE_IMAGE_DIGEST"
 rm -f "$RECOVERY_PENDING"
+
+# 12. Entrada de ponta a ponta com usuário fictício, desfeito ao final. Se falhar,
+# a release segue no ar, mas o deploy termina com erro e avisa.
+echo "🔑 Conferindo a entrada no Finance..."
+if ! run_compose exec -T api php artisan release:check; then
+  echo "❌ Release no ar, mas a conferência de entrada falhou." >&2
+  exit 1
+fi
 
 sentinela_notify deploy.succeeded "Deploy $DEPLOY_TAG" \
   --field "Versão=$DEPLOY_TAG" --field "Commit=${TARGET_SHA:0:7}" \

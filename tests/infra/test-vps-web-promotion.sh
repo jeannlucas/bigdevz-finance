@@ -75,6 +75,9 @@ if [[ "$1" == "cp" ]]; then
   echo "console.log('bootstrap');" > "$dest/flutter_bootstrap.js"
   exit 0
 fi
+if [[ "$*" =~ release:check ]]; then
+  exit "${MOCK_RELEASE_CHECK_EXIT:-0}"
+fi
 if [[ "$*" =~ pg_dump ]]; then
   echo "MOCK_DUMP_DATA"
   exit 0
@@ -604,7 +607,40 @@ if grep -Eq 'stop api scheduler|pg_dump|migrate' "$EVENTS_LOG"; then
 fi
 echo "✅ PASSOU"
 
+# ------------------------------------------------------------------------------
+# Cenário 7: Entrada quebrada após publicar encerra o deploy com erro, sem parar
+# a API nem bloquear a próxima correção
+# ------------------------------------------------------------------------------
+echo -n "🧪 Cenário 7: Falha na conferência de entrada reprova o deploy sem derrubar a API .. "
+(
+  cd "$INIT_REPO"
+  git checkout -b feature-v103 -q
+  git commit --allow-empty -m "feat: release v1.0.3" -q
+  git checkout main -q
+  git merge --no-ff feature-v103 -m "Merge v1.0.3" -q
+  git tag -a v1.0.3 -m "Release v1.0.3"
+  git push origin main --tags
+) >/dev/null 2>&1
+
+> "$EVENTS_LOG"
+EXIT_CENARIO7=0
+MOCK_RELEASE_CHECK_EXIT=1 bash "$SANDBOX_SCRIPT" --tag v1.0.3 --digest "$TEST_DIGEST" --web-hash "$HASH_V102" >/dev/null 2>&1 || EXIT_CENARIO7=$?
+
+if [ "$EXIT_CENARIO7" -eq 0 ] || ! grep -q 'release:check' "$EVENTS_LOG"; then
+  echo "❌ FALHOU: Deploy aprovado sem conferir a entrada (exit $EXIT_CENARIO7)"
+  exit 1
+fi
+if [ "$(grep -c 'stop api scheduler' "$EVENTS_LOG")" -ne 1 ]; then
+  echo "❌ FALHOU: A API foi parada após a conferência de entrada"
+  exit 1
+fi
+if [ "$(cat "$VAR_LIB/implantado_tag")" != "v1.0.3" ] || [ -e "$VAR_LIB/recuperacao_pendente" ]; then
+  echo "❌ FALHOU: Marcadores não permitem publicar a correção"
+  exit 1
+fi
+echo "✅ PASSOU"
+
 echo "=========================================================="
-echo "🎉 Todos os 6 cenários de promoção web passaram 100%!"
+echo "🎉 Todos os 7 cenários de promoção web passaram 100%!"
 echo "=========================================================="
 exit 0
