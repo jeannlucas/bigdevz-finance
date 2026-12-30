@@ -9,6 +9,7 @@ Regra Canônica:
   garantindo que um CVE conhecido em um componente não oculte uma nova ocorrência em outro.
 - Erros de execução do scanner ou arquivos corrompidos/ausentes são tratados como falha estrita (Fail-Closed).
 - Linha de base ausente ou corrompida em modo enforce bloqueia a promoção (Fail-Closed).
+- Sem --detalhes, a saída traz só contagens: é o que vale em repositório público, onde log e resumo são abertos.
 - Suporta modos 'audit' (modo informativo) e 'enforce' (modo bloqueante).
 """
 
@@ -24,6 +25,7 @@ def parse_args():
     parser.add_argument("--baseline", help="Caminho do arquivo JSON com CVEs e componentes aprovados na linha de base")
     parser.add_argument("--mode", choices=["audit", "enforce"], default="audit", help="Modo de operacao: audit (informativo) ou enforce (bloqueante)")
     parser.add_argument("--output-summary", help="Arquivo markdown para salvar o resumo da avaliacao")
+    parser.add_argument("--detalhes", action="store_true", help="Lista CVE, pacote e versao. Use somente em repositorio privado")
     return parser.parse_args()
 
 def load_baseline(baseline_path: Optional[str], mode: str, summary_file: Optional[str]) -> Set[Tuple[str, str]]:
@@ -50,12 +52,12 @@ def load_baseline(baseline_path: Optional[str], mode: str, summary_file: Optiona
         with open(baseline_path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception as e:
-        msg = f"❌ ERRO FATAL: Falha ao decodificar JSON da baseline '{baseline_path}': {e}"
+        msg = f"❌ ERRO FATAL: Falha ao decodificar JSON da baseline '{baseline_path}' ({type(e).__name__})"
         if mode == "enforce":
             print(msg, file=sys.stderr)
             if summary_file:
                 with open(summary_file, "w", encoding="utf-8") as f:
-                    f.write(f"### ❌ Falha no Quality Gate de Seguranca\n\nLinha de base corrompida ({e}) em modo enforce (Fail-Closed).\n")
+                    f.write(f"### ❌ Falha no Quality Gate de Seguranca\n\nLinha de base corrompida em modo enforce (Fail-Closed).\n")
             sys.exit(1)
         else:
             print(f"⚠️ Aviso: {msg}. Considerando baseline vazia.", file=sys.stderr)
@@ -118,14 +120,14 @@ def evaluate():
         with open(args.scan, "r", encoding="utf-8") as f:
             scan_data = json.load(f)
     except Exception as e:
-        print(f"❌ ERRO FATAL: Falha ao decodificar JSON do scanner '{args.scan}': {e}", file=sys.stderr)
+        print(f"❌ ERRO FATAL: Falha ao decodificar JSON do scanner '{args.scan}' ({type(e).__name__}).", file=sys.stderr)
         if args.output_summary:
             with open(args.output_summary, "w", encoding="utf-8") as f:
-                f.write(f"### ❌ Falha no Quality Gate de Seguranca\n\nErro de scanner: JSON corrompido ou invalido ({e}) (Fail-Closed).\n")
+                f.write(f"### ❌ Falha no Quality Gate de Seguranca\n\nErro de scanner: JSON corrompido ou invalido (Fail-Closed).\n")
         sys.exit(1)
 
-    if not isinstance(scan_data, dict):
-        print(f"❌ ERRO FATAL: Formato invalido de relatorio do scanner.", file=sys.stderr)
+    if not isinstance(scan_data, dict) or not isinstance(scan_data.get("Results"), list):
+        print(f"❌ ERRO FATAL: Formato invalido de relatorio do scanner (ausencia de 'Results' valido).", file=sys.stderr)
         if args.output_summary:
             with open(args.output_summary, "w", encoding="utf-8") as f:
                 f.write("### ❌ Falha no Quality Gate de Seguranca\n\nErro de scanner: formato de relatorio invalido (Fail-Closed).\n")
@@ -183,7 +185,7 @@ def evaluate():
     summary_lines.append(f"- **Críticas com Correção (Acionáveis):** {len(actionable_criticals)} (Conhecidas na baseline: {len(known_criticals)}, Novas: {len(new_criticals)})")
     summary_lines.append("")
 
-    if known_criticals:
+    if known_criticals and args.detalhes:
         summary_lines.append("#### ℹ️ Vulnerabilidades Críticas Preexistentes (Toleradas pela Baseline)")
         summary_lines.append("| CVE | Pacote | Versão Atual | Correção | Alvo |")
         summary_lines.append("| :--- | :--- | :--- | :--- | :--- |")
@@ -191,7 +193,7 @@ def evaluate():
             summary_lines.append(f"| {k['id']} | `{k['pkg']}` | `{k['installed']}` | `{k['fixed']}` | `{k['target']}` |")
         summary_lines.append("")
 
-    if new_criticals:
+    if new_criticals and args.detalhes:
         summary_lines.append("#### 🚨 NOVAS Vulnerabilidades Críticas com Correção Disponível")
         summary_lines.append("| CVE | Pacote | Versão Atual | Correção | Alvo |")
         summary_lines.append("| :--- | :--- | :--- | :--- | :--- |")

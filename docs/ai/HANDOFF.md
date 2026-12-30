@@ -8,11 +8,11 @@
 ---
 
 
-## CONTINUAR DAQUI (passagem de 2026-12-26)
+## CONTINUAR DAQUI (atualizado em 2026-12-28)
 
-**Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `dev`. O trabalho foi commitado em `fix/pluggy-simulacao-local` e integrado na `dev` local em 2026-12-27, sem push. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
+**Onde:** esta pasta (`.worktrees/fix-telas-web`), branch `dev`. Continue nesta pasta; as quatro imagens de `prints/homologacao/` alteradas ficaram fora do commit de propósito. Sem `stash`, `reset` ou descarte.
 
-**Autorizações:** commit e merge na `dev` local já feitos. A v2.4.0 (`5b171ea`, PR 36) foi publicada em 2026-12-28 e conferida: site, API e migrations corretos. Novos commits, push e deploy dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
+**Autorizações:** em produção: v2.4.1 (`bfe8983`), publicada em 2026-12-28. Novos commits, push e deploy dependem de OK próprio. Os nomes de arquivo e o detalhe de cada parte estão na seção seguinte.
 
 **Ambiente local**
 - Grupo Docker `finance-dev` (API em `127.0.0.1:8000`). Religar: `docker start finance-postgres-dev finance-api-dev finance-scheduler-dev`.
@@ -21,14 +21,14 @@
 - Login fictício: constantes do `DatabaseSeeder.php`.
 
 **Testes**
-- API: em `apps/api`, `../../.local-dev/testar-api.sh` (cria e apaga um banco descartável; inclui Pint). Último resultado: 294 aprovados.
+- API: em `apps/api`, `../../.local-dev/testar-api.sh` (cria e apaga um banco descartável; inclui Pint). Último resultado: 296 aprovados.
 - App: em `apps/mobile`, `flutter analyze` e `flutter test`. Último resultado: 479 aprovados.
-- `scripts/check.sh` completo ainda não foi executado; é obrigatório antes de push.
+- `scripts/check.sh` completo é obrigatório antes de push.
 
 **Próximos passos, em ordem**
-1. Publicar a v2.4.1, em preparo na branch `fix/deploy-dependencias-config`: a publicação passa a atualizar bibliotecas e configuração sozinha (seção 3.2 do roteiro). A falha de entrada da v2.4.0 foi contornada em produção com `config:cache` em 2026-12-28; as bibliotecas do servidor continuam antigas até lá.
-2. Concluir a [lista da seção 3.3](../operations/production-deployment.md): proteções do site, e-mail de recuperação, celular real e ícones.
-3. Ligar o Pluggy em produção e testar com um banco real.
+1. Publicar, quando o proprietário pedir, o que já está na `dev`: `league/commonmark` 2.12.0 (GHSA-5gh6-chcf-gvwv, média; a extensão afetada não é usada) e as checagens de `test-vps-web-promotion.sh`, que desde novembro mostravam o erro sem reprovar.
+2. Concluir a [lista da seção 3.3](../operations/production-deployment.md): proteções do site, celular real e ícones.
+3. Conectar um banco real no Pluggy: ligado em produção em 2026-12-28, só para o proprietário, que preferiu conectar depois. Conferir valor, data, sentido e repetidos antes de confirmar lançamentos.
 4. Ideias aprovadas para depois: confirmar várias de uma vez, transferências, lembrar categoria, desfazer, cartão. Sugestão ainda não pedida: botão para remover o acesso de alguém.
 
 **Outros projetos, também sem commit:** ajustes de Docker em `ebs-compras` (`docker-compose.yml`), `meiomedico-pamella` (`docker-compose.yml` e uma linha em `scripts/verify-local-modules-e2e.mjs`; o resto do diff é anterior) e `delro-imports` (dois documentos).

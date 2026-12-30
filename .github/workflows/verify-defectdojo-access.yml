@@ -16,7 +16,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Validar Segredos de Seguranca
         shell: bash
@@ -55,7 +55,7 @@ jobs:
           fi
 
       - name: Conectar a Tailscale via OIDC (Rede Mesh Privada)
-        uses: tailscale/github-action@v4
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           audience: ${{ secrets.TS_AUDIENCE }}
@@ -135,7 +135,8 @@ jobs:
         shell: bash
         run: |
           echo "Instalando Trivy no runner..."
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          printf '%s\n' '#!/bin/sh' 'exec docker run --rm -v "$PWD:/w" -w /w -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 "$@"' | sudo tee /usr/local/bin/trivy >/dev/null
+          sudo chmod 755 /usr/local/bin/trivy
           trivy fs --format json -o trivy-finance-ci.json apps/api
 
       - name: Avaliar Politica de Promocao de Seguranca
@@ -167,7 +168,7 @@ jobs:
           set -e
 
           if [ $CURL_EXIT -ne 0 ] || [ -z "$RESPONSE" ]; then
-            echo "::warning::Falha ao reimportar varredura no DefectDojo (exit code $CURL_EXIT). O relatorio JSON foi preservado como artefato privado do job."
+            echo "::warning::Falha ao reimportar varredura no DefectDojo (exit code $CURL_EXIT). O relatorio nao e publicado."
           else
             TEST_ID=$(echo "$RESPONSE" | jq -r '.test // .test_id // empty')
             PRODUCT_ID=$(echo "$RESPONSE" | jq -r '.product_id // empty')
@@ -177,12 +178,3 @@ jobs:
               exit 1
             fi
           fi
-
-      - name: Preservar Relatorio de Seguranca como Artefato Privado
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: relatorio-trivy-finance-dev
-          path: trivy-finance-ci.json
-          retention-days: 14
-          if-no-files-found: ignore

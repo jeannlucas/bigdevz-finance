@@ -98,7 +98,13 @@ O servidor executa o `vps-deploy.sh` da release **anterior**: mudanças nesse sc
 docker exec finance-prod-api-1 php artisan release:check
 ```
 
-Ao mudar variáveis do servidor, recrie `api` e `scheduler`: a configuração é relida só na partida da API.
+Ao mudar variáveis em `production.conf`, recrie `api` e `scheduler`: a configuração é relida só na partida da API. No servidor, em `/srv/finance`:
+
+```bash
+FINANCE_API_IMAGE="$(cat /var/lib/vps-deploy/bigdevz-finance/implantado_digest)" docker compose --env-file production.conf -f docker-compose.production.yml up -d --no-build --no-deps --wait api scheduler
+```
+
+`--no-deps` evita recriar o banco, que lê o mesmo arquivo. Sem `FINANCE_API_IMAGE`, o compose sobe a imagem antiga `bigdevz/finance-api:prod`, que ainda existe no servidor.
 
 ---
 
@@ -109,7 +115,7 @@ O proprietário pediu que estes passos sejam feitos **assim que o deploy termina
 **Antes do deploy**
 
 - [x] Rodar `scripts/check.sh` completo.
-- [x] Conferir as variáveis `PLUGGY_*`: chegam pelo arquivo de ambiente do servidor, mas não estão definidas lá (2026-12-28). A integração fica desligada até incluir `PLUGGY_ENABLED`, `PLUGGY_ALLOWED_OWNER_EMAILS` e `PLUGGY_ENCRYPTION_KEY`.
+- [x] Conferir as variáveis `PLUGGY_*`: definidas em `production.conf` pelo proprietário em 2026-12-28 (`PLUGGY_ENABLED`, `PLUGGY_ALLOWED_OWNER_EMAILS` e `PLUGGY_ENCRYPTION_KEY`). Trocar ou perder a chave obriga a reconectar os bancos.
 
 **Logo após o deploy**
 
