@@ -77,6 +77,9 @@ class PluggyByocIntegrationTest extends TestCase
 
     public function test_full_sync_pagination_pending_unsupported_currency_and_dedup(): void
     {
+        // As transações do cenário são fixas em dezembro; a importação só busca os últimos 30 dias.
+        $this->travelTo('2026-12-10 12:00:00');
+
         $owner = User::factory()->create(['email' => 'owner@example.com']);
         $otherUser = User::factory()->create(['email' => 'other@example.com']);
         $this->configureFeature($owner);
