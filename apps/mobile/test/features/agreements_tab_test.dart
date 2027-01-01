@@ -57,9 +57,11 @@ void main() {
     bool overdue = false,
   }) {
     final now = DateTime.now();
-    final defaultDue = overdue
-        ? '${now.year}-${(now.month - 1).clamp(1, 12).toString().padLeft(2, '0')}-10'
-        : '${now.year}-${now.month.toString().padLeft(2, '0')}-15';
+    // DateTime normaliza a virada do ano: em janeiro, volta para dezembro.
+    final due = overdue
+        ? DateTime(now.year, now.month - 1, 10)
+        : DateTime(now.year, now.month, 15);
+    final defaultDue = due.toIso8601String().substring(0, 10);
     return {
       'id': id,
       'agreement_id': agreementId,
